@@ -28,17 +28,13 @@
 	let showMenu = $state(false);
 	let showDeleteDialog = $state(false);
 	let showRenameDialog = $state(false);
-	let renameValue = $state(node.entry.name);
+	let renameValue = $state('');
 	let menuPos = $state({ x: 0, y: 0 });
 
 	async function handleClick() {
 		if (node.entry.kind === 'dir') {
 			await toggleDir(node);
 		}
-	}
-
-	function handleNameClick(e: MouseEvent | KeyboardEvent) {
-		e.stopPropagation();
 	}
 
 	function handleContextMenu(e: MouseEvent | KeyboardEvent) {
@@ -93,69 +89,64 @@
 	}
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
-		class="flex items-center gap-1 w-full py-0.5 pr-2 text-left text-xs hover:bg-[#2a2a2a] rounded cursor-pointer transition-colors duration-100 group"
-		style="padding-left: {depth * 12 + 8}px"
+		class="group flex h-6 w-full cursor-pointer items-center gap-1 rounded-md pr-1.5 text-left text-[11px] text-[var(--gt-muted)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
+		style="padding-left: {depth * 12 + 6}px"
 		role="treeitem"
+		aria-selected="false"
+		aria-expanded={node.entry.kind === 'dir' ? node.expanded : undefined}
 		tabindex="-1"
+		onclick={handleClick}
 		oncontextmenu={handleContextMenu}
 		onkeydown={(e) => {
 			if (e.key === 'Enter' || e.key === ' ') handleClick();
 		}}
 	>
 		{#if node.entry.kind === 'dir'}
-			<span
-				class="text-[#666] shrink-0 cursor-pointer"
-				onclick={handleClick}
-				onkeydown={(e) => {
-					if (e.key === 'Enter' || e.key === ' ') handleClick();
+			<button
+				class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--gt-subtle)] hover:text-[var(--gt-fg)]"
+				aria-label={node.expanded ? 'Collapse folder' : 'Expand folder'}
+				onclick={(e) => {
+					e.stopPropagation();
+					handleClick();
 				}}
 			>
 				{#if node.expanded}
-					<ChevronDown size={12} />
+					<ChevronDown size={11} />
 				{:else}
-					<ChevronRight size={12} />
+					<ChevronRight size={11} />
 				{/if}
-			</span>
-			<span class="text-[#dcb67a] shrink-0">
+			</button>
+			<span class="shrink-0 text-[#dcb67a]">
 				{#if node.expanded}
-					<FolderOpen size={14} />
+					<FolderOpen size={13} />
 				{:else}
-					<Folder size={14} />
+					<Folder size={13} />
 				{/if}
 			</span>
 		{:else}
-			<span class="w-3 shrink-0"></span>
-			<span class="text-[#6c7a89] shrink-0">
-				<File size={14} />
+			<span class="w-4 shrink-0"></span>
+			<span class="shrink-0 text-[var(--gt-subtle)]">
+				<File size={13} />
 			</span>
 		{/if}
-		<span
-			class="truncate text-[#ccc] flex-1 cursor-text"
-			onclick={handleNameClick}
-			onkeydown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') handleNameClick(e);
+		<span class="min-w-0 flex-1 truncate">{node.entry.name}</span>
+		<button
+			class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--gt-subtle)] opacity-0 transition-all group-hover:opacity-100 hover:bg-[var(--gt-border-strong)] hover:text-[var(--gt-fg)]"
+			aria-label="File actions"
+			onclick={(e) => {
+				e.stopPropagation();
+				handleContextMenu(e);
 			}}
 		>
-			{node.entry.name}
-		</span>
-		<span
-			role="button"
-			tabindex="-1"
-			class="flex items-center justify-center w-5 h-5 rounded text-[#666] opacity-0 group-hover:opacity-100 hover:bg-[#444] hover:text-white cursor-pointer transition-all shrink-0"
-			onclick={handleContextMenu}
-			onkeydown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') handleContextMenu(e);
-			}}
-		>
-			<Ellipsis size={12} />
-		</span>
+			<Ellipsis size={11} />
+		</button>
 	</div>
 
 	{#if node.expanded && node.children.length > 0}
-		<div>
+		<div role="group">
 			{#each node.children as child (child.path)}
 				<FileTreeNode node={child} depth={depth + 1} />
 			{/each}
@@ -169,27 +160,27 @@
 	<div class="fixed inset-0 z-50" onclick={closeMenu} onkeydown={() => {}}>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
-			class="absolute bg-[#2a2a2a] border border-[#444] rounded-lg shadow-xl py-1 min-w-[140px]"
+			class="absolute min-w-[150px] rounded-lg border border-[var(--gt-border)] bg-[var(--gt-elevated)] py-1 shadow-2xl"
 			style="left: {menuPos.x}px; top: {menuPos.y}px"
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={() => {}}
 		>
 			<button
-				class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-[#ccc] hover:bg-[#333] cursor-pointer transition-colors"
+				class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-[var(--gt-fg)] transition-colors hover:bg-[var(--gt-panel)]"
 				onclick={handleRename}
 			>
 				<Pencil size={12} />
 				Rename
 			</button>
 			<button
-				class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-[#ccc] hover:bg-[#333] cursor-pointer transition-colors"
+				class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-[var(--gt-fg)] transition-colors hover:bg-[var(--gt-panel)]"
 				onclick={handleCopy}
 			>
 				<Copy size={12} />
 				Copy
 			</button>
 			<button
-				class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-[#ccc] hover:bg-[#333] cursor-pointer transition-colors"
+				class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-[var(--gt-fg)] transition-colors hover:bg-[var(--gt-panel)]"
 				onclick={handleCut}
 			>
 				<Scissors size={12} />
@@ -197,16 +188,16 @@
 			</button>
 			{#if cwdStore.hasClipboard}
 				<button
-					class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-[#ccc] hover:bg-[#333] cursor-pointer transition-colors"
+					class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-[var(--gt-fg)] transition-colors hover:bg-[var(--gt-panel)]"
 					onclick={handlePaste}
 				>
 					<Clipboard size={12} />
 					Paste
 				</button>
 			{/if}
-			<div class="my-1 border-t border-[#333]"></div>
+			<div class="my-1 border-t border-[var(--gt-border)]"></div>
 			<button
-				class="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-[#e81123] hover:bg-[#e81123]/10 cursor-pointer transition-colors"
+				class="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-xs text-[var(--gt-danger)] transition-colors hover:bg-[var(--gt-danger-soft)]"
 				onclick={handleDelete}
 			>
 				<Trash2 size={12} />
@@ -238,7 +229,7 @@
 	<input
 		type="text"
 		bind:value={renameValue}
-		class="w-full h-8 px-3 text-xs text-white bg-[#1a1a1a] border border-[#444] rounded focus:outline-none focus:border-[#666]"
+		class="h-9 w-full rounded-lg border border-[var(--gt-border)] bg-[var(--gt-bg)] px-3 text-xs text-[var(--gt-fg)] outline-none transition-colors focus:border-[var(--gt-accent-border)]"
 		onkeydown={(e) => {
 			if (e.key === 'Enter') confirmRename();
 		}}

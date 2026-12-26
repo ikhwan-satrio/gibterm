@@ -37,29 +37,30 @@
 {#if open}
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-[2px]"
 		onkeydown={handleKeydown}
 		onclick={handleCancel}
 	>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
-			class="bg-[#2a2a2a] border border-[#444] rounded-lg shadow-2xl w-full max-w-sm mx-4 overflow-hidden"
+			class="mx-4 w-full max-w-sm overflow-hidden rounded-xl border border-[var(--gt-border)] bg-[var(--gt-panel)] shadow-2xl"
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={() => {}}
 		>
 			<div class="flex items-start gap-3 p-5 pb-3">
 				{#if destructive}
 					<div
-						class="flex items-center justify-center w-10 h-10 rounded-full bg-[#e81123]/15 shrink-0"
+						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--gt-danger-soft)]"
 					>
-						<Trash2 size={18} class="text-[#e81123]" />
+						<Trash2 size={18} class="text-[var(--gt-danger)]" />
 					</div>
 				{/if}
-				<div class="flex-1 min-w-0">
-					<h3 class="text-sm font-medium text-white">{title}</h3>
-					<p class="text-xs text-[#888] mt-1">{description}</p>
+				<div class="min-w-0 flex-1">
+					<h3 class="text-sm font-semibold text-[var(--gt-fg)]">{title}</h3>
+					<p class="mt-1 text-xs text-[var(--gt-muted)]">{description}</p>
 				</div>
 				<button
-					class="flex items-center justify-center w-6 h-6 rounded text-[#666] hover:text-white hover:bg-[#444] cursor-pointer transition-colors shrink-0"
+					class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--gt-subtle)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
 					onclick={handleCancel}
 				>
 					<X size={14} />
@@ -72,17 +73,19 @@
 				</div>
 			{/if}
 
-			<div class="flex items-center justify-end gap-2 px-5 py-3 bg-[#222] border-t border-[#333]">
+			<div
+				class="flex items-center justify-end gap-2 border-t border-[var(--gt-border)] bg-[var(--gt-sidebar)] px-5 py-3"
+			>
 				<button
-					class="h-8 px-3 text-xs font-medium text-[#ccc] bg-[#333] hover:bg-[#444] rounded cursor-pointer transition-colors"
+					class="h-8 cursor-pointer rounded-lg px-3 text-xs font-medium text-[var(--gt-muted)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
 					onclick={handleCancel}
 				>
 					Cancel
 				</button>
 				<button
-					class="h-8 px-3 text-xs font-medium rounded cursor-pointer transition-colors {destructive
-						? 'bg-[#e81123] text-white hover:bg-[#ff2d3f]'
-						: 'bg-[#555] text-white hover:bg-[#666]'}"
+					class="h-8 cursor-pointer rounded-lg px-3 text-xs font-medium transition-colors {destructive
+						? 'bg-[var(--gt-danger)] text-white hover:opacity-90'
+						: 'bg-[var(--gt-accent)] text-[var(--gt-accent-fg)] hover:opacity-90'}"
 					onclick={handleConfirm}
 				>
 					{confirmLabel}

@@ -4,11 +4,12 @@
 		"windows": [
 			{
 				"label": "main",
-				"title": "Terax",
+				"title": "Gibterm",
 				"decorations": false,
 				"transparent": true,
 				"visible": false,
-				"shadow": false
+				"shadow": false,
+				"additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist"
 			}
 		]
 	}

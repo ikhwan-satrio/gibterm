@@ -127,3 +127,71 @@
 		@apply font-mono;
 	}
 }
+
+:root {
+	--gt-bg: #0d1117;
+	--gt-panel: #131920;
+	--gt-elevated: #1c232d;
+	--gt-sidebar: #0a0e14;
+	--gt-border: #232b36;
+	--gt-border-strong: #37414f;
+	--gt-fg: #e6edf3;
+	--gt-muted: #8b949e;
+	--gt-subtle: #6e7681;
+	--gt-accent: #58a6ff;
+	--gt-accent-fg: #05121f;
+	--gt-accent-soft: rgba(88, 166, 255, 0.14);
+	--gt-accent-border: rgba(88, 166, 255, 0.45);
+	--gt-danger: #f85149;
+	--gt-danger-soft: rgba(248, 81, 73, 0.14);
+	--gt-font: 'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace;
+}
+
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+	background: transparent;
+	color: var(--gt-fg);
+	font-family: var(--gt-font);
+}
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--gt-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+	width: 8px;
+	height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+	background: var(--gt-border-strong);
+	border-radius: 999px;
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+::selection {
+	background: var(--gt-accent-soft);
+	color: var(--gt-fg);
+}
+
+input[type='range'] {
+	accent-color: var(--gt-accent);
+}
+
+.terminal-surface {
+	background: var(--gt-term-bg);
+}
+
+.terminal-surface .xterm {
+	height: 100%;
+}
+
+.terminal-surface .xterm-viewport {
+	background-color: transparent !important;
+}

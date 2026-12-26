@@ -33,9 +33,14 @@ fn parse_launch_dir() -> Option<String> {
 
 #[tauri::command]
 async fn open_settings_window(app: tauri::AppHandle, tab: Option<String>) -> Result<(), String> {
+    let settings_page = if tauri::is_dev() {
+        "settings"
+    } else {
+        "settings.html"
+    };
     let url_path = match tab.as_deref() {
-        Some(t) if !t.is_empty() => format!("settings.html?tab={}", t),
-        _ => "settings.html".to_string(),
+        Some(t) if !t.is_empty() => format!("{}?tab={}", settings_page, t),
+        _ => settings_page.to_string(),
     };
 
     if let Some(window) = app.get_webview_window("settings") {
@@ -106,6 +111,9 @@ async fn open_settings_window(app: tauri::AppHandle, tab: Option<String>) -> Res
         }
     }
 
+    let _ = window.show();
+    let _ = window.set_focus();
+
     Ok(())
 }
 
@@ -130,11 +138,7 @@ pub fn run() {
     workspace::init_launch_cwd(cli_dir.as_deref());
 
     let builder = tauri::Builder::default();
-    #[cfg(target_os = "linux")]
-    let builder = builder.plugin(tauri_plugin_clipboard_manager::init());
     builder
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         // Skip restoring VISIBLE — frontend calls window.show() after first
         // paint so the user never sees a transparent window-shadow flash on
         // Windows/Linux.
@@ -143,16 +147,12 @@ pub fn run() {
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
-        .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_store::Builder::new().build())
-        .plugin(tauri_plugin_os::init())
-        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(tauri_plugin_log::log::LevelFilter::Info)
                 .build(),
         )
-        .plugin(tauri_plugin_opener::init())
         .setup(|_app| {
             // macOS skips parent() for the settings window, so tie its lifecycle
             // to the main window here instead. Other platforms keep parent().
