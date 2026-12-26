@@ -14,15 +14,5 @@ fn main() {
         }
     }
 
-    #[cfg(target_os = "linux")]
-    {
-        // WebKitGTK enables accelerated compositing by default; avoid a stale disable flag.
-        if std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_none()
-            && std::env::var_os("WEBKIT_FORCE_COMPOSITING_MODE").is_none()
-        {
-            std::env::set_var("WEBKIT_FORCE_COMPOSITING_MODE", "1");
-        }
-    }
-
     gibterm_lib::run()
 }
