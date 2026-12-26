@@ -18,13 +18,13 @@
       let
         pkgs = nixpkgs.legacyPackages.${system};
 
-        version = "1.2.0";
+        version = "1.2.1";
 
-        debUrl = "https://github.com/ikhwan-satrio/gibterm/releases/download/v1.2.0/gibterm_1.2.0_amd64.deb";
+        debUrl = "https://github.com/ikhwan-satrio/gibterm/releases/download/v1.2.1/gibterm_1.2.1_amd64.deb";
 
         deb = pkgs.fetchurl {
           url = debUrl;
-          hash = "sha256-E2Vl1hrqYuRICdszHKTAhKwOUjrZMckzjAzf3HBFotQ=";
+          hash = "sha256-3U0ZI9kjfUJLwxgDfs+JjsxIsWU5B/zI/HBOKWX/Zu8=";
         };
 
         runtimeDeps = with pkgs; [
