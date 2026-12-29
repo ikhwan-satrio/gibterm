@@ -1,6 +1,6 @@
 [package]
 name = "gibterm"
-version = "1.2.1"
+version = "1.3.0"
 description = "gibterm — an open-source terminal emulator"
 authors = ["ikhwan-satrio"]
 license = "MIT"
@@ -42,6 +42,7 @@ tokio = { version = "1", default-features = false, features = ["rt"] }
 tempfile = "3"
 notify = "8.2.0"
 which = "8.0.4"
+shell-words = "1"
 
 [dev-dependencies]
 proptest = "1"

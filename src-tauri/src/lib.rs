@@ -33,14 +33,9 @@ fn parse_launch_dir() -> Option<String> {
 
 #[tauri::command]
 async fn open_settings_window(app: tauri::AppHandle, tab: Option<String>) -> Result<(), String> {
-    let settings_page = if tauri::is_dev() {
-        "settings"
-    } else {
-        "settings.html"
-    };
     let url_path = match tab.as_deref() {
-        Some(t) if !t.is_empty() => format!("{}?tab={}", settings_page, t),
-        _ => settings_page.to_string(),
+        Some(t) if !t.is_empty() => format!("settings?tab={}", t),
+        _ => "settings".to_string(),
     };
 
     if let Some(window) = app.get_webview_window("settings") {
@@ -204,6 +199,7 @@ pub fn run() {
             fs::file::fs_write_file,
             fs::file::fs_stat,
             fs::file::fs_canonicalize,
+            fs::file::fs_editor_command,
             fs::mutate::fs_create_file,
             fs::mutate::fs_create_dir,
             fs::mutate::fs_rename,

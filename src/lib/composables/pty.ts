@@ -1,10 +1,16 @@
 import { invoke, Channel } from '@tauri-apps/api/core';
 
+export interface PtyCommand {
+	program: string;
+	args: string[];
+}
+
 export interface PtyOptions {
 	cols: number;
 	rows: number;
 	cwd?: string | null;
 	shell?: string | null;
+	command?: PtyCommand | null;
 	onData?: (data: ArrayBuffer) => void;
 	onExit?: (code: number) => void;
 }
@@ -29,6 +35,7 @@ export async function openPty(options: PtyOptions): Promise<PtySession> {
 		workspace: { kind: 'local' },
 		blocks: false,
 		shell: options.shell ?? null,
+		command: options.command ?? null,
 		onData,
 		onExit
 	});

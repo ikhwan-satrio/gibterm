@@ -67,6 +67,25 @@ pub fn build_command(
     }
 }
 
+pub fn build_program_command(
+    program: &str,
+    args: &[String],
+    cwd: Option<String>,
+    workspace: WorkspaceEnv,
+) -> Result<CommandBuilder, String> {
+    let _ = &workspace;
+    #[cfg(windows)]
+    if matches!(workspace, WorkspaceEnv::Wsl { .. }) {
+        return Err("launching editors in a WSL workspace is not supported".to_string());
+    }
+    let mut cmd = CommandBuilder::new(program);
+    for arg in args {
+        cmd.arg(arg);
+    }
+    apply_common(&mut cmd, cwd, false);
+    Ok(cmd)
+}
+
 // Honor the override only if it matches an enumerated shell, so a tampered
 // setting can't spawn an arbitrary binary across the IPC boundary.
 fn sanitize_shell_override(shell: Option<String>) -> Option<String> {

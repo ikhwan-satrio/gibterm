@@ -1,8 +1,28 @@
+import type { PtyCommand } from '$lib/composables/pty';
+
 export interface Tab {
 	id: string;
 	title: string;
 	cwd: string;
 	active: boolean;
+	kind?: 'terminal' | 'editor' | 'ssh';
+	command?: PtyCommand | null;
+	closeOnExit?: boolean;
+}
+
+export interface EditorLaunch {
+	program: string;
+	args: string[];
+	cwd: string;
+	title: string;
+}
+
+interface AddTabOptions {
+	title?: string;
+	cwd?: string;
+	kind?: 'terminal' | 'editor' | 'ssh';
+	command?: PtyCommand | null;
+	closeOnExit?: boolean;
 }
 
 let counter = 0;
@@ -12,23 +32,38 @@ function createId(): string {
 }
 
 class TabStore {
-	tabs = $state<Tab[]>([{ id: createId(), title: 'Terminal', cwd: '~', active: true }]);
+	tabs = $state<Tab[]>([
+		{ id: createId(), title: 'Terminal', cwd: '~', active: true, kind: 'terminal' }
+	]);
 
 	get activeTab(): Tab | undefined {
 		return this.tabs.find((t) => t.active);
 	}
 
-	addTab(): Tab {
+	addTab(options: AddTabOptions = {}): Tab {
 		const tab: Tab = {
 			id: createId(),
-			title: 'Terminal',
-			cwd: '~',
-			active: false
+			title: options.title ?? 'Terminal',
+			cwd: options.cwd ?? '~',
+			active: false,
+			kind: options.kind ?? 'terminal',
+			command: options.command ?? null,
+			closeOnExit: options.closeOnExit ?? false
 		};
 		for (const t of this.tabs) t.active = false;
 		tab.active = true;
 		this.tabs.push(tab);
 		return tab;
+	}
+
+	addEditorTab(launch: EditorLaunch): Tab {
+		return this.addTab({
+			title: launch.title,
+			cwd: launch.cwd,
+			kind: 'editor',
+			command: { program: launch.program, args: launch.args },
+			closeOnExit: true
+		});
 	}
 
 	closeTab(id: string): void {
@@ -46,6 +81,18 @@ class TabStore {
 
 	setActive(id: string): void {
 		for (const t of this.tabs) t.active = t.id === id;
+	}
+
+	closeActiveTab(): void {
+		const active = this.activeTab;
+		if (active) this.closeTab(active.id);
+	}
+
+	activateRelative(delta: number): void {
+		if (this.tabs.length < 2) return;
+		const index = this.tabs.findIndex((t) => t.active);
+		const next = (index + delta + this.tabs.length) % this.tabs.length;
+		this.setActive(this.tabs[next].id);
 	}
 
 	updateCwd(id: string, cwd: string): void {

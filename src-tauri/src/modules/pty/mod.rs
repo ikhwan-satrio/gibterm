@@ -15,6 +15,13 @@ use tauri::ipc::{Channel, Response};
 use crate::modules::workspace::{user_spawn_cwd_or_home, WorkspaceEnv, WorkspaceRegistry};
 use session::Session;
 
+#[derive(serde::Deserialize)]
+pub struct PtyCommand {
+    pub program: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
 pub struct PtyState {
     sessions: RwLock<HashMap<u32, Arc<Session>>>,
     // Starts at 1 so freshly-handed-out ids are never 0, which the frontend
@@ -49,6 +56,7 @@ pub async fn pty_open(
     workspace: Option<WorkspaceEnv>,
     blocks: Option<bool>,
     shell: Option<String>,
+    command: Option<PtyCommand>,
     on_data: Channel<Response>,
     on_exit: Channel<i32>,
 ) -> Result<u32, String> {
@@ -57,8 +65,10 @@ pub async fn pty_open(
     let cwd = user_spawn_cwd_or_home(&registry, cwd.as_deref(), &workspace);
     let id = state.next_id.fetch_add(1, Ordering::Relaxed);
     let session = tauri::async_runtime::spawn_blocking(move || {
-        session::spawn(id, app, cols, rows, cwd, workspace, blocks, shell, on_data, on_exit)
-            .map(|(s, _)| s)
+        session::spawn(
+            id, app, cols, rows, cwd, workspace, blocks, shell, command, on_data, on_exit,
+        )
+        .map(|(s, _)| s)
     })
     .await
     .map_err(|e| {

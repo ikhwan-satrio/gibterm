@@ -2,6 +2,7 @@ import { Terminal, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { ImageAddon } from '@xterm/addon-image';
+import { SearchAddon } from '@xterm/addon-search';
 import '@xterm/xterm/css/xterm.css';
 import { getTheme } from '$lib/themes';
 
@@ -18,6 +19,7 @@ export interface TerminalStyle {
 export interface TerminalInstance {
 	term: Terminal;
 	fitAddon: FitAddon;
+	searchAddon: SearchAddon;
 	applyStyle: (style: TerminalStyle) => boolean;
 }
 
@@ -80,6 +82,8 @@ export function createTerminal(
 
 	const fitAddon = new FitAddon();
 	term.loadAddon(fitAddon);
+	const searchAddon = new SearchAddon({ highlightLimit: 1000 });
+	term.loadAddon(searchAddon);
 	term.open(container);
 	fitAddon.fit();
 
@@ -91,6 +95,7 @@ export function createTerminal(
 	return {
 		term,
 		fitAddon,
+		searchAddon,
 		applyStyle(next: TerminalStyle) {
 			if (next === currentStyle) return false;
 			const layoutChanged = applyOptions(term, currentStyle, next);

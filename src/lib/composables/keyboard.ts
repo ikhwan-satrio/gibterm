@@ -1,20 +1,21 @@
 import type { Terminal } from '@xterm/xterm';
 
-export function createKeyHandler(term: Terminal) {
+export interface KeyHandlerOptions {
+	onVisualKey?: (event: KeyboardEvent) => boolean;
+}
+
+export function createKeyHandler(term: Terminal, options: KeyHandlerOptions = {}) {
 	return (event: KeyboardEvent): boolean => {
 		if (event.type !== 'keydown') return true;
+
+		if (options.onVisualKey?.(event)) return false;
 
 		if (event.ctrlKey && (event.key === 'v' || event.key === 'V')) {
 			pasteFromClipboard(term);
 			return false;
 		}
 
-		if (event.ctrlKey && !event.shiftKey && event.key === 'c') {
-			copySelection(term);
-			return false;
-		}
-
-		if (event.ctrlKey && event.shiftKey && (event.key === 'c' || event.key === 'C')) {
+		if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'c') {
 			copySelection(term);
 			return false;
 		}

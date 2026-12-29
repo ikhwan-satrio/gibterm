@@ -12,6 +12,7 @@
 		requestAnimationFrame(() => {
 			getCurrentWindow()
 				.show()
+				.then(() => window.dispatchEvent(new Event('gibterm:window-shown')))
 				.catch(() => {});
 		});
 	});

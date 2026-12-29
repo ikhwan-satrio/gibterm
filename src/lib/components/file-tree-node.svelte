@@ -22,6 +22,10 @@
 	import { cwdStore } from '$lib/stores/cwd.svelte';
 	import FileTreeNode from '$lib/components/file-tree-node.svelte';
 	import Dialog from '$lib/components/ui/dialog.svelte';
+	import { invoke } from '@tauri-apps/api/core';
+	import { tabStore, type EditorLaunch } from '$lib/stores/tabs.svelte';
+	import { previewStore } from '$lib/stores/preview.svelte';
+	import { isImageFile } from '$lib/file-types';
 
 	let { node, depth = 0 }: { node: TreeNode; depth?: number } = $props();
 
@@ -34,6 +38,24 @@
 	async function handleClick() {
 		if (node.entry.kind === 'dir') {
 			await toggleDir(node);
+		}
+	}
+
+	async function handleDoubleClick(e: MouseEvent) {
+		if (node.entry.kind !== 'file') return;
+		e.stopPropagation();
+		if (isImageFile(node.entry.name)) {
+			await previewStore.open(node.path, node.entry.name);
+			return;
+		}
+		try {
+			const launch = await invoke<EditorLaunch>('fs_editor_command', {
+				path: node.path,
+				workspace: { kind: 'local' }
+			});
+			tabStore.addEditorTab(launch);
+		} catch (err) {
+			console.error('Failed to open in editor:', err);
 		}
 	}
 
@@ -99,6 +121,7 @@
 		aria-expanded={node.entry.kind === 'dir' ? node.expanded : undefined}
 		tabindex="-1"
 		onclick={handleClick}
+		ondblclick={handleDoubleClick}
 		oncontextmenu={handleContextMenu}
 		onkeydown={(e) => {
 			if (e.key === 'Enter' || e.key === ' ') handleClick();

@@ -1,14 +1,30 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Copy, Minus, PanelLeft, Plus, Settings, Square, Terminal, X } from '@lucide/svelte';
+	import {
+		Copy,
+		FileText,
+		Minus,
+		PanelLeft,
+		Plus,
+		Server,
+		Settings,
+		Square,
+		Terminal,
+		X
+	} from '@lucide/svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { invoke } from '@tauri-apps/api/core';
 	import { tabStore } from '$lib/stores/tabs.svelte';
 
 	let {
 		sidebarOpen = true,
-		onToggleSidebar
-	}: { sidebarOpen?: boolean; onToggleSidebar?: () => void } = $props();
+		onToggleSidebar,
+		onOpenSsh
+	}: {
+		sidebarOpen?: boolean;
+		onToggleSidebar?: () => void;
+		onOpenSsh?: () => void;
+	} = $props();
 
 	let maximized = $state(false);
 
@@ -71,10 +87,22 @@
 					class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
 					onclick={() => tabStore.setActive(tab.id)}
 				>
-					<Terminal
-						size={12}
-						class={tab.active ? 'text-[var(--gt-accent)]' : 'text-[var(--gt-subtle)]'}
-					/>
+					{#if tab.kind === 'editor'}
+						<FileText
+							size={12}
+							class={tab.active ? 'text-[var(--gt-accent)]' : 'text-[var(--gt-subtle)]'}
+						/>
+					{:else if tab.kind === 'ssh'}
+						<Server
+							size={12}
+							class={tab.active ? 'text-[var(--gt-accent)]' : 'text-[var(--gt-subtle)]'}
+						/>
+					{:else}
+						<Terminal
+							size={12}
+							class={tab.active ? 'text-[var(--gt-accent)]' : 'text-[var(--gt-subtle)]'}
+						/>
+					{/if}
 					<span class="truncate">{tab.title}</span>
 				</button>
 				<button
@@ -96,6 +124,16 @@
 	</div>
 
 	<div class="flex shrink-0 items-center gap-0.5">
+		{#if onOpenSsh}
+			<button
+				class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--gt-muted)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
+				title="New SSH connection"
+				aria-label="New SSH connection"
+				onclick={onOpenSsh}
+			>
+				<Server size={14} />
+			</button>
+		{/if}
 		<button
 			class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--gt-muted)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
 			title="Settings (Ctrl+,)"

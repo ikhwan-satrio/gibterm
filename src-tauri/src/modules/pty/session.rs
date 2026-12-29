@@ -108,6 +108,7 @@ pub fn spawn(
     workspace: WorkspaceEnv,
     blocks: bool,
     shell: Option<String>,
+    command: Option<super::PtyCommand>,
     on_data: Channel<Response>,
     on_exit: Channel<i32>,
 ) -> Result<(Arc<Session>, PtySize), String> {
@@ -123,7 +124,16 @@ pub fn spawn(
     };
     let pair = pty_system.openpty(size).map_err(|e| e.to_string())?;
 
-    let cmd = shell_init::build_command(cwd, workspace, blocks, shell)?;
+    let cmd = match command {
+        Some(command) => {
+            let program = command.program.trim();
+            if program.is_empty() {
+                return Err("empty command program".to_string());
+            }
+            shell_init::build_program_command(program, &command.args, cwd, workspace)?
+        }
+        None => shell_init::build_command(cwd, workspace, blocks, shell)?,
+    };
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
     drop(pair.slave);
 
