@@ -1,12 +1,21 @@
 name: Update Flake
 
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Tag rilis (contoh: v1.3.0)'
+        required: true
+        type: string
+      default_branch:
+        description: 'Branch tujuan commit (contoh: main)'
+        required: false
+        default: 'main'
+        type: string
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag rilis (contoh: v1.1.0)'
+        description: 'Tag rilis (contoh: v1.3.0)'
         required: true
         type: string
       default_branch:
@@ -26,21 +35,13 @@ jobs:
         id: meta
         shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_BRANCH: ${{ inputs.default_branch }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
 
-          if [[ "$EVENT_NAME" == "release" ]]; then
-            TAG="$RELEASE_TAG"
-            BRANCH="$DEFAULT_BRANCH"
-          else
-            TAG="$INPUT_TAG"
-            BRANCH="${INPUT_BRANCH:-main}"
-          fi
+          TAG="${INPUT_TAG:?tag rilis wajib diisi}"
+          BRANCH="${INPUT_BRANCH:-main}"
 
           TAG="${TAG#v}"
           VER="$TAG"
