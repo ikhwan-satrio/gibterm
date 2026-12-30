@@ -1,3 +1,4 @@
+
 # Gibterm
 
 A desktop terminal emulator built with [Tauri v2](https://v2.tauri.app/) and [SvelteKit](https://svelte.dev/).
