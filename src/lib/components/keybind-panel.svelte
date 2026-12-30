@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { Keyboard, Search, X } from '@lucide/svelte';
-	import { getKeybindGroups } from '$lib/keybinds';
+	import { getKeybindGroups } from '$lib/@services/keybinds';
 
 	let {
 		open = $bindable(false),

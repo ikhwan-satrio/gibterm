@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { invoke } from '@tauri-apps/api/core';
 	import Titlebar from '$lib/components/titlebar.svelte';
 	import ShellTerminal from '$lib/components/shell-terminal.svelte';
 	import FileTree from '$lib/components/file-tree.svelte';
@@ -11,32 +10,13 @@
 	import { tabStore } from '$lib/stores/tabs.svelte';
 	import { cwdStore } from '$lib/stores/cwd.svelte';
 	import { commandPaletteStore } from '$lib/stores/command-palette.svelte';
-	import type { PaletteCommand } from '$lib/stores/command-palette.svelte';
 	import { previewStore } from '$lib/stores/preview.svelte';
 	import { terminalForPane } from '$lib/stores/terminal-registry';
+	import { togglesStore } from '$lib/stores/toggle-state.svelte';
 	import { sshCommandArgs, sshDestination, type SshConnection } from '$lib/ssh-config';
-	import { createHotkeys, getFormatForDisplay } from '@tanstack/svelte-hotkeys';
-	import {
-		ChevronLeft,
-		ChevronRight,
-		Columns2,
-		Highlighter,
-		Keyboard,
-		PanelLeft,
-		PanelRightClose,
-		Rows2,
-		Search,
-		Server,
-		Settings,
-		Terminal,
-		X
-	} from '@lucide/svelte';
-
-	let sidebarOpen = $state(true);
-	let sshOpen = $state(false);
-	let keybindsOpen = $state(false);
-	let splashVisible = $state(true);
-	let splashLeaving = $state(false);
+	import { X } from '@lucide/svelte';
+	import { keybindsService } from '$lib/@services/keybinds';
+	import { commandsService } from '$lib/@services/commands';
 
 	onMount(() => {
 		let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
@@ -49,9 +29,9 @@
 			dismissed = true;
 			if (fallbackTimer) clearTimeout(fallbackTimer);
 			exitTimer = setTimeout(() => {
-				splashLeaving = true;
+				togglesStore.splashLeaving = true;
 				removeTimer = setTimeout(() => {
-					splashVisible = false;
+					togglesStore.splashVisible = false;
 				}, 380);
 			}, 650);
 		};
@@ -67,26 +47,17 @@
 		};
 	});
 
-	const formatForDisplay = getFormatForDisplay();
-	const shortcuts = {
-		palette: formatForDisplay('Mod+Shift+P'),
-		sidebar: formatForDisplay('Mod+B'),
-		settings: formatForDisplay('Mod+,'),
-		search: formatForDisplay('Mod+Shift+F'),
-		visual: formatForDisplay('Mod+Shift+Space'),
-		splitRight: formatForDisplay('Mod+Shift+ArrowRight'),
-		splitDown: formatForDisplay('Mod+Shift+ArrowDown'),
-		closePane: formatForDisplay('Mod+Shift+ArrowLeft'),
-		nextPane: formatForDisplay('Mod+Shift+ArrowUp'),
-		keybinds: formatForDisplay('Mod+/')
-	};
-
 	function activeTerminal() {
 		return terminalForPane(tabStore.activePane?.id);
 	}
 
 	function modalOpen(): boolean {
-		return sshOpen || keybindsOpen || commandPaletteStore.open || previewStore.isOpen;
+		return (
+			togglesStore.sshOpen ||
+			togglesStore.keybindsOpen ||
+			commandPaletteStore.open ||
+			previewStore.isOpen
+		);
 	}
 
 	function refocusTerminal() {
@@ -103,29 +74,6 @@
 		refocusTerminal();
 	}
 
-	function toggleCommandPalette() {
-		if (commandPaletteStore.open) closeCommandPalette();
-		else commandPaletteStore.openPalette();
-	}
-
-	function closeKeybindPanel() {
-		keybindsOpen = false;
-		refocusTerminal();
-	}
-
-	function toggleKeybindPanel() {
-		if (keybindsOpen) {
-			closeKeybindPanel();
-			return;
-		}
-		commandPaletteStore.close();
-		keybindsOpen = true;
-	}
-
-	function openSettings() {
-		invoke('open_settings_window', { tab: null }).catch(console.error);
-	}
-
 	function openSsh(connection: SshConnection) {
 		tabStore.addTab({
 			title: connection.name?.trim() || sshDestination(connection),
@@ -136,196 +84,10 @@
 		});
 	}
 
-	function closeActivePane() {
-		if ((tabStore.activeTab?.panes.length ?? 0) <= 1) return;
-		const pane = tabStore.activePane;
-		if (pane) tabStore.closePane(pane.id);
-	}
-
-	const commands = $derived<PaletteCommand[]>([
-		{
-			id: 'new-terminal',
-			label: 'New Terminal Tab',
-			category: 'Terminal',
-			keywords: 'shell bash create',
-			icon: Terminal,
-			run: () => tabStore.addTab()
-		},
-		{
-			id: 'new-ssh',
-			label: 'New SSH Connection',
-			category: 'Terminal',
-			keywords: 'remote server connect',
-			icon: Server,
-			run: () => (sshOpen = true)
-		},
-		{
-			id: 'search-terminal',
-			label: 'Search Terminal Output',
-			category: 'Terminal',
-			keywords: 'find text scrollback output',
-			shortcut: shortcuts.search,
-			icon: Search,
-			run: () => activeTerminal()?.openSearch()
-		},
-		{
-			id: 'visual-terminal',
-			label: 'Visual Select Output',
-			category: 'Terminal',
-			keywords: 'copy select lines keyboard vim visual',
-			shortcut: shortcuts.visual,
-			icon: Highlighter,
-			run: () => activeTerminal()?.enterVisual('line')
-		},
-		{
-			id: 'split-right',
-			label: 'Split Pane Right',
-			category: 'Panes',
-			keywords: 'columns vertical side by side',
-			shortcut: shortcuts.splitRight,
-			icon: Columns2,
-			run: () => tabStore.splitActive('row')
-		},
-		{
-			id: 'split-down',
-			label: 'Split Pane Down',
-			category: 'Panes',
-			keywords: 'rows horizontal stack',
-			shortcut: shortcuts.splitDown,
-			icon: Rows2,
-			run: () => tabStore.splitActive('column')
-		},
-		{
-			id: 'close-pane',
-			label: 'Close Active Pane',
-			category: 'Panes',
-			keywords: 'split close exit',
-			shortcut: shortcuts.closePane,
-			icon: PanelRightClose,
-			run: closeActivePane
-		},
-		{
-			id: 'focus-next-pane',
-			label: 'Focus Next Pane',
-			category: 'Panes',
-			keywords: 'switch cycle split',
-			shortcut: shortcuts.nextPane,
-			icon: ChevronRight,
-			run: () => tabStore.focusRelativePane(1)
-		},
-		{
-			id: 'toggle-sidebar',
-			label: 'Toggle Sidebar',
-			category: 'View',
-			keywords: 'explorer panel files',
-			shortcut: shortcuts.sidebar,
-			icon: PanelLeft,
-			run: () => (sidebarOpen = !sidebarOpen)
-		},
-		{
-			id: 'open-settings',
-			label: 'Open Settings',
-			category: 'Preferences',
-			keywords: 'preferences configuration',
-			shortcut: shortcuts.settings,
-			icon: Settings,
-			run: openSettings
-		},
-		{
-			id: 'show-keybinds',
-			label: 'Show Keyboard Shortcuts',
-			category: 'View',
-			keywords: 'keybind keybinding hotkey help shortcuts',
-			shortcut: shortcuts.keybinds,
-			icon: Keyboard,
-			run: () => (keybindsOpen = true)
-		},
-		{
-			id: 'next-tab',
-			label: 'Next Tab',
-			category: 'Tabs',
-			keywords: 'cycle switch',
-			icon: ChevronRight,
-			run: () => tabStore.activateRelative(1)
-		},
-		{
-			id: 'previous-tab',
-			label: 'Previous Tab',
-			category: 'Tabs',
-			keywords: 'cycle switch',
-			icon: ChevronLeft,
-			run: () => tabStore.activateRelative(-1)
-		},
-		{
-			id: 'close-tab',
-			label: 'Close Current Tab',
-			category: 'Tabs',
-			keywords: 'exit kill',
-			icon: X,
-			run: () => tabStore.closeActiveTab()
-		}
-	]);
-
-	createHotkeys([
-		{
-			hotkey: 'Mod+Shift+P',
-			callback: toggleCommandPalette,
-			options: () => ({
-				capture: true,
-				stopPropagation: true,
-				enabled: !sshOpen && !keybindsOpen
-			})
-		},
-		{
-			hotkey: 'Mod+/',
-			callback: toggleKeybindPanel,
-			options: () => ({
-				capture: true,
-				stopPropagation: true,
-				enabled: !sshOpen && !previewStore.isOpen
-			})
-		},
-		{
-			hotkey: 'Mod+B',
-			callback: () => (sidebarOpen = !sidebarOpen),
-			options: { capture: true, stopPropagation: true }
-		},
-		{
-			hotkey: 'Mod+,',
-			callback: openSettings,
-			options: { capture: true, stopPropagation: true }
-		},
-		{
-			hotkey: 'Mod+Shift+F',
-			callback: () => activeTerminal()?.openSearch(),
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		},
-		{
-			hotkey: 'Mod+Shift+Space',
-			callback: () => activeTerminal()?.toggleVisual(),
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		},
-		{
-			hotkey: 'Mod+Shift+ArrowRight',
-			callback: () => tabStore.splitActive('row'),
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		},
-		{
-			hotkey: 'Mod+Shift+ArrowDown',
-			callback: () => tabStore.splitActive('column'),
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		},
-		{
-			hotkey: 'Mod+Shift+ArrowLeft',
-			callback: closeActivePane,
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		},
-		{
-			hotkey: 'Mod+Shift+ArrowUp',
-			callback: () => tabStore.focusRelativePane(1),
-			options: () => ({ capture: true, stopPropagation: true, enabled: !modalOpen() })
-		}
-	]);
+	const commands = $derived(commandsService.commands);
+	$effect(() => {
+		keybindsService.init();
+	});
 
 	$effect(() => {
 		const pane = tabStore.activePane;
@@ -337,15 +99,15 @@
 
 <div class="app-shell flex h-screen w-screen flex-col overflow-hidden text-[var(--gt-fg)]">
 	<Titlebar
-		{sidebarOpen}
-		onToggleSidebar={() => (sidebarOpen = !sidebarOpen)}
-		onOpenSsh={() => (sshOpen = true)}
-		onOpenKeybinds={() => (keybindsOpen = true)}
+		sidebarOpen={togglesStore.sidebarOpen}
+		onToggleSidebar={() => togglesStore.toggleSidebar()}
+		onOpenSsh={() => (togglesStore.sshOpen = true)}
+		onOpenKeybinds={() => (togglesStore.keybindsOpen = true)}
 	/>
 
 	<div class="flex min-h-0 flex-1 overflow-hidden">
 		<div
-			class="shrink-0 overflow-hidden transition-[width] duration-200 ease-out {sidebarOpen
+			class="shrink-0 overflow-hidden transition-[width] duration-200 ease-out {togglesStore.sidebarOpen
 				? 'w-60'
 				: 'w-0'}"
 		>
@@ -448,9 +210,9 @@
 	</footer>
 </div>
 
-{#if splashVisible}
+{#if togglesStore.splashVisible}
 	<div
-		class="splash-screen {splashLeaving ? 'splash-leaving' : ''}"
+		class="splash-screen {togglesStore.splashLeaving ? 'splash-leaving' : ''}"
 		role="status"
 		aria-label="Opening Gibterm"
 	>
@@ -462,8 +224,8 @@
 
 <ImagePreview />
 <CommandPalette open={commandPaletteStore.open} {commands} onClose={closeCommandPalette} />
-<SshDialog bind:open={sshOpen} onconnect={openSsh} />
-<KeybindPanel bind:open={keybindsOpen} onClose={refocusTerminal} />
+<SshDialog bind:open={togglesStore.sshOpen} onconnect={openSsh} />
+<KeybindPanel bind:open={togglesStore.keybindsOpen} onClose={refocusTerminal} />
 
 <style>
 	.app-shell {
