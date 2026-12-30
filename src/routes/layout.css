@@ -180,6 +180,36 @@ body {
 	color: var(--gt-fg);
 }
 
+@layer base {
+	:focus-visible {
+		outline: 2px solid var(--gt-accent-border);
+		outline-offset: 2px;
+	}
+
+	.xterm-helper-textarea:focus-visible {
+		outline: none;
+	}
+}
+
+button,
+input,
+select,
+textarea {
+	transition-property: color, background-color, border-color, opacity, box-shadow;
+	transition-duration: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto !important;
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+	}
+}
+
 input[type='range'] {
 	accent-color: var(--gt-accent);
 }

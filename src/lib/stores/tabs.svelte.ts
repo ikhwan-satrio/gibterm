@@ -1,13 +1,22 @@
 import type { PtyCommand } from '$lib/composables/pty';
 
-export interface Tab {
+export type PaneKind = 'terminal' | 'editor' | 'ssh';
+
+export interface Pane {
 	id: string;
 	title: string;
 	cwd: string;
-	active: boolean;
-	kind?: 'terminal' | 'editor' | 'ssh';
+	kind: PaneKind;
 	command?: PtyCommand | null;
-	closeOnExit?: boolean;
+	closeOnExit: boolean;
+}
+
+export interface Tab {
+	id: string;
+	panes: Pane[];
+	activePaneId: string;
+	layout: 'single' | 'row' | 'column';
+	active: boolean;
 }
 
 export interface EditorLaunch {
@@ -20,35 +29,66 @@ export interface EditorLaunch {
 interface AddTabOptions {
 	title?: string;
 	cwd?: string;
-	kind?: 'terminal' | 'editor' | 'ssh';
+	kind?: PaneKind;
 	command?: PtyCommand | null;
 	closeOnExit?: boolean;
 }
 
 let counter = 0;
 
-function createId(): string {
-	return `tab-${++counter}-${Date.now()}`;
+function createId(prefix: string): string {
+	return `${prefix}-${++counter}-${Date.now()}`;
+}
+
+function cwdTitle(cwd: string): string {
+	return cwd.split('/').pop() || cwd;
+}
+
+function createPane(options: AddTabOptions = {}): Pane {
+	const cwd = options.cwd ?? '~';
+	return {
+		id: createId('pane'),
+		title: options.title ?? (cwd === '~' ? 'Terminal' : cwdTitle(cwd)),
+		cwd,
+		kind: options.kind ?? 'terminal',
+		command: options.command ?? null,
+		closeOnExit: options.closeOnExit ?? false
+	};
+}
+
+export function activePaneOf(tab: Tab | undefined): Pane | undefined {
+	return tab?.panes.find((pane) => pane.id === tab.activePaneId) ?? tab?.panes[0];
 }
 
 class TabStore {
+	private initialPane = createPane({ title: 'Terminal', cwd: '~' });
+
 	tabs = $state<Tab[]>([
-		{ id: createId(), title: 'Terminal', cwd: '~', active: true, kind: 'terminal' }
+		{
+			id: createId('tab'),
+			panes: [this.initialPane],
+			activePaneId: this.initialPane.id,
+			layout: 'single',
+			active: true
+		}
 	]);
 
 	get activeTab(): Tab | undefined {
 		return this.tabs.find((t) => t.active);
 	}
 
+	get activePane(): Pane | undefined {
+		return activePaneOf(this.activeTab);
+	}
+
 	addTab(options: AddTabOptions = {}): Tab {
+		const pane = createPane(options);
 		const tab: Tab = {
-			id: createId(),
-			title: options.title ?? 'Terminal',
-			cwd: options.cwd ?? '~',
-			active: false,
-			kind: options.kind ?? 'terminal',
-			command: options.command ?? null,
-			closeOnExit: options.closeOnExit ?? false
+			id: createId('tab'),
+			panes: [pane],
+			activePaneId: pane.id,
+			layout: 'single',
+			active: false
 		};
 		for (const t of this.tabs) t.active = false;
 		tab.active = true;
@@ -95,12 +135,70 @@ class TabStore {
 		this.setActive(this.tabs[next].id);
 	}
 
-	updateCwd(id: string, cwd: string): void {
-		const tab = this.tabs.find((t) => t.id === id);
-		if (tab) {
-			tab.cwd = cwd;
-			tab.title = cwd.split('/').pop() || cwd;
+	findPane(paneId: string): Pane | undefined {
+		for (const tab of this.tabs) {
+			const pane = tab.panes.find((p) => p.id === paneId);
+			if (pane) return pane;
 		}
+		return undefined;
+	}
+
+	setActivePane(tabId: string, paneId: string): void {
+		const tab = this.tabs.find((t) => t.id === tabId);
+		if (!tab || !tab.panes.some((p) => p.id === paneId)) return;
+		tab.activePaneId = paneId;
+		if (!tab.active) this.setActive(tabId);
+	}
+
+	splitActive(direction: 'row' | 'column'): Pane | undefined {
+		const tab = this.activeTab;
+		const active = activePaneOf(tab);
+		if (!tab || !active || active.kind === 'editor') return undefined;
+		if (tab.panes.length >= 2) {
+			tab.layout = direction;
+			return active;
+		}
+
+		const pane = createPane({
+			title: 'Terminal',
+			cwd: active.cwd || '~',
+			kind: 'terminal',
+			closeOnExit: false
+		});
+		tab.panes.push(pane);
+		tab.layout = direction;
+		tab.activePaneId = pane.id;
+		return pane;
+	}
+
+	closePane(paneId: string): void {
+		const tab = this.tabs.find((t) => t.panes.some((p) => p.id === paneId));
+		if (!tab) return;
+		const idx = tab.panes.findIndex((p) => p.id === paneId);
+		if (tab.panes.length <= 1) {
+			this.closeTab(tab.id);
+			return;
+		}
+		tab.panes.splice(idx, 1);
+		if (tab.activePaneId === paneId) {
+			tab.activePaneId = tab.panes[Math.min(idx, tab.panes.length - 1)].id;
+		}
+		if (tab.panes.length === 1) tab.layout = 'single';
+	}
+
+	focusRelativePane(delta: number): void {
+		const tab = this.activeTab;
+		if (!tab || tab.panes.length < 2) return;
+		const index = tab.panes.findIndex((p) => p.id === tab.activePaneId);
+		const next = (index + delta + tab.panes.length) % tab.panes.length;
+		tab.activePaneId = tab.panes[next].id;
+	}
+
+	updatePaneCwd(paneId: string, cwd: string): void {
+		const pane = this.findPane(paneId);
+		if (!pane) return;
+		pane.cwd = cwd;
+		if (pane.kind === 'terminal') pane.title = cwdTitle(cwd);
 	}
 }
 

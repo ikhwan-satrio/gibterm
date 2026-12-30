@@ -7,13 +7,13 @@
 	import { tabStore } from '$lib/stores/tabs.svelte';
 
 	let {
-		tabId,
+		paneId,
 		cwd,
 		command,
 		active = false,
 		onCwdChange
 	}: {
-		tabId: string;
+		paneId: string;
 		cwd?: string;
 		command?: PtyCommand | null;
 		active?: boolean;
@@ -25,22 +25,22 @@
 
 	const controller = useTerminal(() => containerRef, {
 		// svelte-ignore state_referenced_locally
-		cwd: command && cwd !== '~' ? cwd : undefined,
+		cwd: cwd && cwd !== '~' ? cwd : undefined,
 		// svelte-ignore state_referenced_locally
 		command,
 		isActive: () => active,
 		onCwdChange: (cwd) => {
-			tabStore.updateCwd(tabId, cwd);
+			tabStore.updatePaneCwd(paneId, cwd);
 			onCwdChange?.(cwd);
 		},
 		onExit: (code) => {
 			if (code !== 0) return;
-			const tab = tabStore.tabs.find((t) => t.id === tabId);
-			if (tab?.closeOnExit) tabStore.closeTab(tabId);
+			const pane = tabStore.findPane(paneId);
+			if (pane?.closeOnExit) tabStore.closePane(paneId);
 		}
 	});
 
-	$effect(() => registerTerminal(tabId, controller));
+	$effect(() => registerTerminal(paneId, controller));
 
 	$effect(() => {
 		const open = controller.ui.searchOpen;

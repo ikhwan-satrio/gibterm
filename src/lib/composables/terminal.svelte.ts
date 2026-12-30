@@ -41,6 +41,7 @@ export interface TerminalUiState {
 
 export interface TerminalController {
 	ui: TerminalUiState;
+	focus(): void;
 	openSearch(): void;
 	closeSearch(): void;
 	setSearchQuery(query: string): void;
@@ -132,6 +133,11 @@ export function useTerminal(
 			ui.searchResultIndex = -1;
 			ui.searchResultCount = 0;
 		}
+	}
+
+	function focus() {
+		if (!instance) return;
+		if (isActive?.()) instance.term.focus();
 	}
 
 	function openSearch() {
@@ -465,7 +471,7 @@ export function useTerminal(
 		openPty({
 			cols: term.cols,
 			rows: term.rows,
-			cwd: command ? (cwd ?? null) : null,
+			cwd: cwd ?? null,
 			command: command ?? null,
 			onData: (buf) => {
 				if (disposed) return;
@@ -539,6 +545,7 @@ export function useTerminal(
 
 	return {
 		ui,
+		focus,
 		openSearch,
 		closeSearch,
 		setSearchQuery,

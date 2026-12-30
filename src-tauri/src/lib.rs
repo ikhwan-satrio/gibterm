@@ -1,6 +1,6 @@
 pub mod modules;
 
-use modules::{agent, fs, git, history, lsp, net, pty, secrets, shell, workspace};
+use modules::{agent, fs, git, history, lsp, net, pty, secrets, shell, ssh_config, workspace};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
 #[cfg(target_os = "macos")]
@@ -265,6 +265,7 @@ pub fn run() {
             history::history_commands,
             history::history_record,
             history::history_list,
+            ssh_config::ssh_config_list,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
