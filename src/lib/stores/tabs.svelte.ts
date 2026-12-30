@@ -200,6 +200,20 @@ class TabStore {
 		pane.cwd = cwd;
 		if (pane.kind === 'terminal') pane.title = cwdTitle(cwd);
 	}
+
+	activateNumber(num: number, isLast = false): void {
+		if (this.tabs.length === 0) return;
+
+		if (isLast) {
+			const last = this.tabs.at(-1);
+			if (last) this.setActive(last.id);
+			return;
+		}
+
+		const tab = this.tabs[num - 1];
+		if (tab) this.setActive(tab.id);
+	}
+
 }
 
 export const tabStore = new TabStore();
