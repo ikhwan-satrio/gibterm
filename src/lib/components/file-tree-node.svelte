@@ -12,14 +12,7 @@
 		Scissors,
 		Clipboard
 	} from '@lucide/svelte';
-	import {
-		type TreeNode,
-		toggleDir,
-		deleteEntry,
-		renameEntry,
-		pasteClipboard
-	} from '$lib/stores/cwd.svelte';
-	import { cwdStore } from '$lib/stores/cwd.svelte';
+	import { cwdStore, type TreeNode } from '$lib/stores/cwd.svelte';
 	import FileTreeNode from '$lib/components/file-tree-node.svelte';
 	import Dialog from '$lib/components/ui/dialog.svelte';
 	import { invoke } from '@tauri-apps/api/core';
@@ -37,7 +30,7 @@
 
 	async function handleClick() {
 		if (node.entry.kind === 'dir') {
-			await toggleDir(node);
+			await cwdStore.toggleDir(node);
 		}
 	}
 
@@ -78,7 +71,7 @@
 	}
 
 	async function confirmDelete() {
-		await deleteEntry(node.path);
+		await cwdStore.delete(node.path);
 	}
 
 	function handleCopy() {
@@ -93,7 +86,7 @@
 
 	async function handlePaste() {
 		closeMenu();
-		await pasteClipboard();
+		await cwdStore.pasteClipboard();
 	}
 
 	function handleRename() {
@@ -106,7 +99,7 @@
 		const parent = node.path.substring(0, node.path.lastIndexOf('/'));
 		const newPath = `${parent}/${renameValue}`;
 		if (newPath !== node.path) {
-			await renameEntry(node.path, newPath);
+			await cwdStore.rename(node.path, newPath);
 		}
 	}
 </script>

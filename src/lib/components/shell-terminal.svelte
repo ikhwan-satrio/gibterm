@@ -11,12 +11,14 @@
 		cwd,
 		command,
 		active = false,
+		visible = true,
 		onCwdChange
 	}: {
 		paneId: string;
 		cwd?: string;
 		command?: PtyCommand | null;
 		active?: boolean;
+		visible?: boolean;
 		onCwdChange?: (cwd: string) => void;
 	} = $props();
 
@@ -29,6 +31,7 @@
 		// svelte-ignore state_referenced_locally
 		command,
 		isActive: () => active,
+		isVisible: () => visible,
 		onCwdChange: (cwd) => {
 			tabStore.updatePaneCwd(paneId, cwd);
 			onCwdChange?.(cwd);
