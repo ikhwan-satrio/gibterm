@@ -71,6 +71,7 @@ class GitStore {
 
 	private requestSeq = 0;
 	private logRequestSeq = 0;
+	private diffRequestSeq = 0;
 	private activitySeq = 0;
 	private lastRepoRoot = '';
 	private watchTimer: ReturnType<typeof setInterval> | null = null;
@@ -322,6 +323,7 @@ class GitStore {
 	async showFileDiff(file: GitChangedFile, staged: boolean): Promise<void> {
 		const repoRoot = this.repo?.repoRoot;
 		if (!repoRoot) return;
+		const seq = ++this.diffRequestSeq;
 		this.diffOpen = true;
 		this.diffLoading = true;
 		this.diffTitle = file.path;
@@ -331,6 +333,7 @@ class GitStore {
 		this.diffTruncated = false;
 		try {
 			const result = await gitService.diffContent(repoRoot, file.path, staged, file.originalPath);
+			if (seq !== this.diffRequestSeq) return;
 			this.diffIsBinary = result.isBinary;
 			this.diffTruncated = result.truncated;
 			if (result.isBinary) {
@@ -351,15 +354,17 @@ class GitStore {
 				this.diffText = 'No changes to display.';
 			}
 		} catch (error) {
+			if (seq !== this.diffRequestSeq) return;
 			this.diffText = formatGitError(error);
 		} finally {
-			this.diffLoading = false;
+			if (seq === this.diffRequestSeq) this.diffLoading = false;
 		}
 	}
 
 	async showCommitDiff(entry: GitLogEntry): Promise<void> {
 		const repoRoot = this.repo?.repoRoot;
 		if (!repoRoot) return;
+		const seq = ++this.diffRequestSeq;
 		this.diffOpen = true;
 		this.diffLoading = true;
 		this.diffTitle = entry.subject;
@@ -369,18 +374,26 @@ class GitStore {
 		this.diffTruncated = false;
 		try {
 			const result = await gitService.showCommit(repoRoot, entry.sha);
+			if (seq !== this.diffRequestSeq) return;
 			this.diffTruncated = result.truncated;
 			this.diffText = result.diffText.trim() ? result.diffText : 'No diff available.';
 		} catch (error) {
+			if (seq !== this.diffRequestSeq) return;
 			this.diffText = formatGitError(error);
 		} finally {
-			this.diffLoading = false;
+			if (seq === this.diffRequestSeq) this.diffLoading = false;
 		}
 	}
 
 	closeDiff(): void {
+		this.diffRequestSeq += 1;
 		this.diffOpen = false;
 		this.diffLoading = false;
+		this.diffTitle = '';
+		this.diffSubtitle = '';
+		this.diffText = '';
+		this.diffIsBinary = false;
+		this.diffTruncated = false;
 	}
 
 	dismissActionError(): void {

@@ -141,6 +141,20 @@ pub fn diff_content(
         _ => None,
     };
 
+    let patch = diff_inner(&repo_root, Some(&rel_path), staged)?;
+    let has_patch = !patch.diff_text.trim().is_empty();
+    let metadata_only = has_patch && !patch_has_content_changes(&patch.diff_text);
+
+    if has_patch && !metadata_only {
+        return Ok(GitDiffContentResult {
+            original_content: String::new(),
+            modified_content: String::new(),
+            is_binary: patch_indicates_binary(&patch.diff_text),
+            fallback_patch: patch.diff_text,
+            truncated: patch.truncated,
+        });
+    }
+
     let original = if staged {
         let spec = original_rel.as_deref().unwrap_or(&rel_path);
         git_show_text(
@@ -164,16 +178,36 @@ pub fn diff_content(
     } else {
         read_text_file(&worktree_path)?
     };
-    let patch = diff_inner(&repo_root, Some(&rel_path), staged)?;
     let is_binary =
         matches!(original, TextSource::Binary) || matches!(modified, TextSource::Binary);
 
     Ok(GitDiffContentResult {
-        original_content: original.into_text(),
-        modified_content: modified.into_text(),
+        original_content: if has_patch {
+            String::new()
+        } else {
+            original.into_text()
+        },
+        modified_content: if has_patch {
+            String::new()
+        } else {
+            modified.into_text()
+        },
         is_binary,
         fallback_patch: patch.diff_text,
         truncated: patch.truncated,
+    })
+}
+
+fn patch_indicates_binary(patch: &str) -> bool {
+    patch
+        .lines()
+        .any(|line| line.starts_with("Binary files ") && line.ends_with(" differ"))
+}
+
+fn patch_has_content_changes(patch: &str) -> bool {
+    patch.lines().any(|line| {
+        (line.starts_with('+') && !line.starts_with("+++ "))
+            || (line.starts_with('-') && !line.starts_with("--- "))
     })
 }
 

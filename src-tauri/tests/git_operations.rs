@@ -191,8 +191,9 @@ fn diff_shows_worktree_change() {
         &fx.workspace,
     )
     .expect("diff_content");
-    assert_eq!(diff.original_content, "alpha\n");
-    assert_eq!(diff.modified_content, "alpha\nbeta\n");
+    assert!(diff.original_content.is_empty());
+    assert!(diff.modified_content.is_empty());
+    assert!(!diff.is_binary);
     assert!(diff.fallback_patch.contains("+beta"));
 }
 
@@ -218,9 +219,56 @@ fn diff_staged_only_shows_index_change() {
         &fx.workspace,
     )
     .expect("staged diff_content");
-    assert_eq!(staged.modified_content, "alpha\nbeta\n");
+    assert!(staged.modified_content.is_empty());
     assert!(staged.fallback_patch.contains("+beta"));
     assert!(!staged.fallback_patch.contains("+gamma"));
+}
+
+#[test]
+fn diff_untracked_returns_modified_content_for_fallback() {
+    if skip_if_no_git() {
+        return;
+    }
+    let fx = GitRepoFixture::new();
+    fx.write_file("new.txt", "hello\nworld\n");
+
+    let diff = operations::diff_content(
+        &fx.registry,
+        &fx.repo_str(),
+        "new.txt",
+        false,
+        None,
+        &fx.workspace,
+    )
+    .expect("diff_content");
+    assert!(diff.fallback_patch.is_empty());
+    assert_eq!(diff.modified_content, "hello\nworld\n");
+    assert!(!diff.is_binary);
+}
+
+#[test]
+fn diff_binary_change_is_flagged_without_contents() {
+    if skip_if_no_git() {
+        return;
+    }
+    let fx = GitRepoFixture::new();
+    std::fs::write(fx.repo_path.join("data.bin"), [0u8, 1, 2]).unwrap();
+    fx.run_git(&["add", "data.bin"]);
+    fx.run_git(&["commit", "-q", "-m", "bin"]);
+    std::fs::write(fx.repo_path.join("data.bin"), [0u8, 1, 3]).unwrap();
+
+    let diff = operations::diff_content(
+        &fx.registry,
+        &fx.repo_str(),
+        "data.bin",
+        false,
+        None,
+        &fx.workspace,
+    )
+    .expect("diff_content");
+    assert!(diff.is_binary);
+    assert!(diff.original_content.is_empty());
+    assert!(diff.modified_content.is_empty());
 }
 
 #[test]

@@ -26,6 +26,10 @@ impl WorkspaceRegistry {
     pub fn authorize<P: AsRef<Path>>(&self, path: P) -> std::io::Result<PathBuf> {
         let canonical = std::fs::canonicalize(path.as_ref())?;
         let mut set = self.roots.lock().expect("workspace registry poisoned");
+        if set.iter().any(|root| canonical.starts_with(root)) {
+            return Ok(canonical);
+        }
+        set.retain(|root| !root.starts_with(&canonical));
         set.insert(canonical.clone());
         Ok(canonical)
     }
@@ -620,6 +624,29 @@ mod auth_tests {
             .expect("returned canonical");
         assert_eq!(resolved, dir);
         assert!(reg.is_authorized(&dir));
+    }
+
+    #[test]
+    fn authorize_keeps_roots_non_overlapping() {
+        let parent = tempdir("root-parent");
+        let child = parent.join("child");
+        fs::create_dir_all(&child).expect("create child");
+        let reg = WorkspaceRegistry::default();
+
+        reg.authorize(&parent).expect("authorize parent");
+        reg.authorize(&child).expect("authorize child");
+        assert!(reg.is_authorized(&parent));
+        assert!(reg.is_authorized(&child));
+        assert_eq!(reg.roots.lock().unwrap().len(), 1);
+
+        let parent2 = tempdir("root-parent-2");
+        let child2 = parent2.join("nested");
+        fs::create_dir_all(&child2).expect("create nested");
+        reg.authorize(&child2).expect("authorize nested");
+        assert_eq!(reg.roots.lock().unwrap().len(), 2);
+        reg.authorize(&parent2).expect("authorize ancestor");
+        assert!(reg.is_authorized(&child2));
+        assert_eq!(reg.roots.lock().unwrap().len(), 2);
     }
 
     #[test]
