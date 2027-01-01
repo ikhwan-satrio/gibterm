@@ -1,19 +1,10 @@
 pub mod modules;
 
-use modules::{agent, fs, git, history, lsp, net, pty, secrets, shell, ssh_config, workspace};
-use std::sync::Mutex;
-use tauri::{Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use modules::{fs, git, pty, ssh_config, workspace};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(target_os = "macos")]
 use tauri::{PhysicalPosition, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
-
-#[derive(Default)]
-struct LaunchDir(Mutex<Option<String>>);
-
-#[tauri::command]
-fn get_launch_dir(state: State<'_, LaunchDir>) -> Option<String> {
-    state.0.lock().expect("LaunchDir mutex poisoned").take()
-}
 
 fn parse_launch_dir() -> Option<String> {
     for arg in std::env::args().skip(1) {
@@ -114,21 +105,6 @@ async fn open_settings_window(app: tauri::AppHandle, tab: Option<String>) -> Res
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    #[cfg(windows)]
-    {
-        let args: Vec<String> = std::env::args().collect();
-        if args.get(1).map(String::as_str) == Some("__terax_notify") {
-            if let (Some(agent), Some(event)) = (args.get(2), args.get(3)) {
-                agent::emit_conout_marker(agent, event);
-            }
-            use std::io::Write;
-            let mut out = std::io::stdout();
-            let _ = out.write_all(b"{}");
-            let _ = out.flush();
-            std::process::exit(0);
-        }
-    }
-
     let cli_dir = parse_launch_dir();
     workspace::init_launch_cwd(cli_dir.as_deref());
 
@@ -168,12 +144,6 @@ pub fn run() {
             Ok(())
         })
         .manage(pty::PtyState::default())
-        .manage(shell::ShellState::default())
-        .manage(secrets::SecretsState::default())
-        .manage(fs::watch::FsWatchState::default())
-        .manage(history::HistoryState::default())
-        .manage(lsp::LspState::default())
-        .manage(fs::grep::ContentSearchState::default())
         .manage({
             let registry = workspace::WorkspaceRegistry::default();
             workspace::bootstrap_registry(&registry);
@@ -182,22 +152,12 @@ pub fn run() {
             }
             registry
         })
-        .manage(LaunchDir(Mutex::new(cli_dir)))
         .invoke_handler(tauri::generate_handler![
             pty::pty_open,
             pty::pty_write,
             pty::pty_resize,
             pty::pty_close,
-            pty::pty_close_all,
-            pty::pty_has_foreground_process,
-            pty::pty_has_foreground_job,
-            pty::pty_shell_name,
-            pty::pty_list_shells,
-            fs::tree::list_subdirs,
             fs::tree::fs_read_dir,
-            fs::file::fs_read_file,
-            fs::file::fs_write_file,
-            fs::file::fs_stat,
             fs::file::fs_canonicalize,
             fs::file::fs_editor_command,
             fs::mutate::fs_create_file,
@@ -205,23 +165,7 @@ pub fn run() {
             fs::mutate::fs_rename,
             fs::mutate::fs_delete,
             fs::mutate::fs_copy,
-            fs::watch::fs_watch_add,
-            fs::watch::fs_watch_remove,
-            lsp::lsp_detect,
-            lsp::lsp_host_pid,
-            lsp::lsp_resolve_root,
-            lsp::lsp_spawn,
-            lsp::lsp_send,
-            lsp::lsp_kill,
-            fs::search::fs_search,
-            fs::search::fs_list_files,
-            fs::grep::fs_grep,
-            fs::grep::fs_grep_interactive,
-            fs::grep::fs_glob,
-            git::commands::git_resolve_repo,
             git::commands::git_panel_snapshot,
-            git::commands::git_status,
-            git::commands::git_diff,
             git::commands::git_diff_content,
             git::commands::git_stage,
             git::commands::git_unstage,
@@ -232,50 +176,12 @@ pub fn run() {
             git::commands::git_push,
             git::commands::git_log,
             git::commands::git_show_commit,
-            git::commands::git_commit_files,
-            git::commands::git_commit_file_diff,
-            git::commands::git_remote_url,
             git::commands::git_list_branches,
             git::commands::git_checkout_branch,
-            shell::shell_run_command,
-            shell::shell_session_open,
-            shell::shell_session_run,
-            shell::shell_session_close,
-            shell::shell_bg_spawn,
-            shell::shell_bg_logs,
-            shell::shell_bg_kill,
-            shell::shell_bg_list,
-            workspace::wsl_list_distros,
-            workspace::wsl_default_distro,
-            workspace::wsl_home,
-            workspace::workspace_authorize,
-            workspace::workspace_current_dir,
-            get_launch_dir,
             open_settings_window,
-            agent::agent_enable_hooks,
-            agent::agent_hooks_status,
-            secrets::secrets_get,
-            secrets::secrets_set,
-            secrets::secrets_delete,
-            secrets::secrets_get_all,
-            net::lm_ping,
-            net::ai_http_request,
-            net::ai_http_stream,
-            history::history_suggest,
-            history::history_commands,
-            history::history_record,
-            history::history_list,
             ssh_config::ssh_config_list,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app, event| {
-            // Servers exit on stdin EOF, but destructors are not guaranteed
-            // on process exit; kill explicitly.
-            if let tauri::RunEvent::Exit = event {
-                if let Some(state) = app.try_state::<lsp::LspState>() {
-                    state.kill_all();
-                }
-            }
-        });
+        .run(|_, _| {});
 }

@@ -17,8 +17,8 @@
 		X
 	} from '@lucide/svelte';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
-	import { invoke } from '@tauri-apps/api/core';
 	import { activePaneOf, tabStore } from '$lib/stores/tabs.svelte';
+	import { openSettingsWindow } from '$lib/workbench/actions';
 
 	let {
 		sidebarOpen = true,
@@ -65,7 +65,7 @@
 	}
 
 	function openSettings() {
-		invoke('open_settings_window', { tab: null }).catch(console.error);
+		openSettingsWindow();
 	}
 </script>
 

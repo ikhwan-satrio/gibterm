@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 // Short TTL keeps the auth-check TOCTOU window tight while still coalescing the
 // burst of canonicalize calls within a single panel refresh (~100ms).
@@ -70,31 +70,6 @@ impl WorkspaceRegistry {
     }
 }
 
-// `None` means "use bootstrapped default". `Some` is canonicalized to defeat
-// symlink/`..` traversal and must sit under an authorized root.
-pub fn authorize_spawn_cwd(
-    registry: &WorkspaceRegistry,
-    cwd: Option<&str>,
-    workspace: &WorkspaceEnv,
-) -> Result<Option<PathBuf>, String> {
-    let Some(cwd) = cwd.map(str::trim).filter(|s| !s.is_empty()) else {
-        return Ok(None);
-    };
-    let resolved = resolve_path(cwd, workspace);
-    let canonical =
-        std::fs::canonicalize(&resolved).map_err(|e| format!("cwd not accessible: {e}"))?;
-    if !canonical.is_dir() {
-        return Err(format!("cwd is not a directory: {}", canonical.display()));
-    }
-    if !registry.is_authorized(&canonical) {
-        return Err(format!(
-            "cwd is outside the authorized workspace: {}",
-            canonical.display()
-        ));
-    }
-    Ok(Some(canonical))
-}
-
 // User-initiated terminal spawn: canonicalize, require a real dir, and register
 // it as a root instead of rejecting paths outside existing roots.
 pub fn authorize_user_spawn_cwd(
@@ -137,27 +112,6 @@ pub fn bootstrap_registry(registry: &WorkspaceRegistry) {
     if let Some(home) = dirs::home_dir() {
         let _ = registry.authorize(home);
     }
-}
-
-#[tauri::command]
-pub async fn workspace_authorize(
-    path: String,
-    workspace: Option<WorkspaceEnv>,
-    registry: tauri::State<'_, WorkspaceRegistry>,
-) -> Result<String, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    let resolved = resolve_path(&path, &workspace);
-    let canonical = registry.authorize(&resolved).map_err(|e| e.to_string())?;
-    Ok(crate::modules::fs::to_canon(&canonical))
-}
-
-#[tauri::command]
-pub async fn workspace_current_dir(
-    registry: tauri::State<'_, WorkspaceRegistry>,
-) -> Result<String, String> {
-    let launch = resolve_launch_dir();
-    let canonical = registry.authorize(&launch).map_err(|e| e.to_string())?;
-    Ok(crate::modules::fs::to_canon(&canonical))
 }
 
 // Snapshotted once at app startup so the live `current_dir()` drifting later
@@ -328,13 +282,6 @@ impl WorkspaceEnv {
     }
 }
 
-#[derive(Clone, Debug, Serialize)]
-pub struct WslDistro {
-    pub name: String,
-    pub default: bool,
-    pub running: bool,
-}
-
 #[cfg(windows)]
 pub fn resolve_path(path: &str, workspace: &WorkspaceEnv) -> PathBuf {
     match workspace {
@@ -455,19 +402,6 @@ fn looks_utf16le(bytes: &[u8]) -> bool {
 }
 
 #[cfg(windows)]
-fn run_wsl(args: &[&str]) -> Result<String, String> {
-    let mut cmd = std::process::Command::new("wsl.exe");
-    cmd.args(args);
-    crate::modules::proc::hide_console(&mut cmd);
-    let out = cmd.output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let stderr = decode_command_output(&out.stderr);
-        return Err(stderr.trim().to_string());
-    }
-    Ok(decode_command_output(&out.stdout))
-}
-
-#[cfg(windows)]
 pub(crate) fn wsl_exec_capture(
     distro: &str,
     program: &str,
@@ -511,69 +445,6 @@ pub(crate) fn normalize_wsl_value(output: String, fallback: &str) -> String {
     }
 }
 
-#[cfg(windows)]
-fn list_distros_blocking() -> Result<Vec<WslDistro>, String> {
-    let out = run_wsl(&["--list", "--verbose"])?;
-    let mut distros = Vec::new();
-    for raw in out.lines().skip(1) {
-        let line = raw.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let default = line.starts_with('*');
-        let line = line.trim_start_matches('*').trim();
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() < 3 {
-            continue;
-        }
-        let state_idx = parts.len() - 2;
-        let name = parts[..state_idx].join(" ");
-        let state = parts[state_idx];
-        distros.push(WslDistro {
-            name,
-            default,
-            running: state.eq_ignore_ascii_case("Running"),
-        });
-    }
-    Ok(distros)
-}
-
-#[tauri::command]
-pub async fn wsl_list_distros() -> Result<Vec<WslDistro>, String> {
-    #[cfg(not(windows))]
-    {
-        Ok(Vec::new())
-    }
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(list_distros_blocking)
-            .await
-            .map_err(|e| e.to_string())?
-    }
-}
-
-#[tauri::command]
-pub async fn wsl_default_distro() -> Result<Option<String>, String> {
-    #[cfg(not(windows))]
-    {
-        Ok(None)
-    }
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(|| {
-            let distros = list_distros_blocking()?;
-            Ok(distros
-                .iter()
-                .find(|d| d.default)
-                .map(|d| d.name.clone())
-                .or_else(|| distros.first().map(|d| d.name.clone())))
-        })
-        .await
-        .map_err(|e| e.to_string())?
-    }
-}
-
-#[tauri::command]
 pub fn wsl_home(distro: String) -> Result<String, String> {
     #[cfg(not(windows))]
     {
@@ -739,79 +610,6 @@ mod auth_tests {
     }
 
     #[test]
-    fn authorize_spawn_cwd_accepts_none() {
-        let reg = WorkspaceRegistry::default();
-        assert!(authorize_spawn_cwd(&reg, None, &WorkspaceEnv::Local)
-            .unwrap()
-            .is_none());
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_accepts_empty_string() {
-        let reg = WorkspaceRegistry::default();
-        assert!(authorize_spawn_cwd(&reg, Some("   "), &WorkspaceEnv::Local)
-            .unwrap()
-            .is_none());
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_accepts_authorized_path() {
-        let dir = tempdir("ok");
-        let reg = WorkspaceRegistry::default();
-        reg.authorize(&dir).expect("authorize root");
-        let s = dir.to_string_lossy().into_owned();
-        let resolved = authorize_spawn_cwd(&reg, Some(&s), &WorkspaceEnv::Local)
-            .expect("authorized")
-            .expect("returned canonical");
-        assert_eq!(resolved, dir);
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_accepts_subdir_of_authorized_root() {
-        let root = tempdir("subroot");
-        let sub = root.join("inside");
-        fs::create_dir_all(&sub).expect("subdir");
-        let canonical_sub = fs::canonicalize(&sub).expect("canon sub");
-        let reg = WorkspaceRegistry::default();
-        reg.authorize(&root).expect("authorize root");
-        let s = canonical_sub.to_string_lossy().into_owned();
-        let resolved = authorize_spawn_cwd(&reg, Some(&s), &WorkspaceEnv::Local)
-            .expect("subdir authorized")
-            .expect("returned canonical");
-        assert_eq!(resolved, canonical_sub);
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_rejects_unauthorized_path() {
-        let allowed = tempdir("allowed");
-        let foreign = tempdir("foreign");
-        let reg = WorkspaceRegistry::default();
-        reg.authorize(&allowed).expect("authorize root");
-        let s = foreign.to_string_lossy().into_owned();
-        let err = authorize_spawn_cwd(&reg, Some(&s), &WorkspaceEnv::Local)
-            .expect_err("should reject unauthorized cwd");
-        assert!(err.contains("outside"), "got: {err}");
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_rejects_missing_path() {
-        let mut missing = env::temp_dir();
-        missing.push(format!(
-            "terax-missing-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0)
-        ));
-        let reg = WorkspaceRegistry::default();
-        let s = missing.to_string_lossy().into_owned();
-        let err = authorize_spawn_cwd(&reg, Some(&s), &WorkspaceEnv::Local)
-            .expect_err("should reject missing path");
-        assert!(err.contains("cwd not accessible"), "got: {err}");
-    }
-
-    #[test]
     fn authorize_user_spawn_cwd_registers_unauthorized_path() {
         let dir = tempdir("userspawn");
         let reg = WorkspaceRegistry::default();
@@ -870,23 +668,6 @@ mod auth_tests {
             user_spawn_cwd_or_home(&reg, Some("  "), &WorkspaceEnv::Local),
             None
         );
-    }
-
-    #[test]
-    fn authorize_spawn_cwd_blocks_symlink_escape() {
-        let allowed = tempdir("symroot");
-        let outside = tempdir("symtarget");
-        let link = allowed.join("escape");
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(&outside, &link).expect("symlink");
-        #[cfg(windows)]
-        std::os::windows::fs::symlink_dir(&outside, &link).expect("symlink");
-        let reg = WorkspaceRegistry::default();
-        reg.authorize(&allowed).expect("authorize root");
-        let s = link.to_string_lossy().into_owned();
-        let err = authorize_spawn_cwd(&reg, Some(&s), &WorkspaceEnv::Local)
-            .expect_err("symlink-escape must be rejected");
-        assert!(err.contains("outside"), "got: {err}");
     }
 
     #[test]

@@ -1,11 +1,19 @@
-import { createHotkeys, getFormatForDisplay } from '@tanstack/svelte-hotkeys';
-import { commandPaletteStore } from '$lib/stores/command-palette.svelte';
+import { createHotkeys } from '@tanstack/svelte-hotkeys';
 import { previewStore } from '$lib/stores/preview.svelte';
-import { terminalForPane } from '$lib/stores/terminal-registry';
 import { tabStore } from '$lib/stores/tabs.svelte';
 import { togglesStore } from '$lib/stores/toggle-state.svelte';
-import { invoke } from '@tauri-apps/api/core';
-import { tick } from 'svelte';
+import {
+	activeTerminal,
+	closeActivePane,
+	closeCommandPalette,
+	closeKeybindPanel,
+	isModalOpen,
+	openSettingsWindow,
+	openSourceControl,
+	toggleCommandPalette,
+	toggleKeybindPanel
+} from '$lib/workbench/actions';
+import { formatHotkey, HOTKEYS, tabSlotHotkey } from '$lib/workbench/shortcuts';
 
 export interface KeybindItem {
 	label: string;
@@ -21,7 +29,6 @@ export interface KeybindGroup {
 const TAB_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export class KeybindsService {
-	private readonly formatForDisplay = getFormatForDisplay();
 	private initialized = false;
 	private cleanupRawListener: (() => void) | null = null;
 
@@ -30,88 +37,26 @@ export class KeybindsService {
 	}
 
 	private formatKey(combo: string): string {
-		try {
-			return this.formatForDisplay(this.asHotkey(combo));
-		} catch {
-			return combo;
-		}
-	}
-
-	private activeTerminal() {
-		return terminalForPane(tabStore.activePane?.id);
-	}
-
-	private modalOpen(): boolean {
-		return (
-			togglesStore.sshOpen ||
-			togglesStore.keybindsOpen ||
-			commandPaletteStore.open ||
-			previewStore.isOpen
-		);
-	}
-
-	private refocusTerminal() {
-		tick().then(() => {
-			if (this.modalOpen()) return;
-			const terminal = this.activeTerminal();
-			if (!terminal || terminal.ui.searchOpen) return;
-			terminal.focus();
-		});
-	}
-
-	private closeActivePane() {
-		if ((tabStore.activeTab?.panes.length ?? 0) <= 1) return;
-		const pane = tabStore.activePane;
-		if (pane) tabStore.closePane(pane.id);
-	}
-
-	private openSettings() {
-		invoke('open_settings_window', { tab: null }).catch(console.error);
-	}
-
-	closeCommandPalette() {
-		commandPaletteStore.close();
-		this.refocusTerminal();
-	}
-
-	toggleCommandPalette() {
-		if (commandPaletteStore.open) this.closeCommandPalette();
-		else commandPaletteStore.openPalette();
-	}
-
-	closeKeybindPanel() {
-		togglesStore.keybindsOpen = false;
-		this.refocusTerminal();
-	}
-
-	toggleKeybindPanel() {
-		if (togglesStore.keybindsOpen) {
-			this.closeKeybindPanel();
-			return;
-		}
-		commandPaletteStore.close();
-		togglesStore.keybindsOpen = true;
+		return formatHotkey(combo);
 	}
 
 	private tabSlotHotkeys() {
 		return TAB_NUMBERS.map((num) => ({
-			hotkey: this.asHotkey(`Mod+Shift+${num}`),
+			hotkey: this.asHotkey(tabSlotHotkey(num)),
 			callback: () => {
 				tabStore.activateNumber(num, num === 9);
 			},
 			options: () => ({
 				capture: true,
 				stopPropagation: true,
-				enabled: !this.modalOpen()
+				enabled: !isModalOpen()
 			})
 		}));
 	}
 
 	private handleRawKeyDown = (event: KeyboardEvent) => {
-		if (this.modalOpen()) return;
+		if (isModalOpen()) return;
 
-		// Ctrl+Shift+ArrowLeft / ArrowRight -> switch tab
-		// Ctrl+Alt+ArrowLeft / ArrowRight   -> switch split pane
 		if (event.ctrlKey && !event.metaKey) {
 			const isPrev = event.code === 'ArrowLeft' || event.key === 'ArrowLeft';
 			const isNext = event.code === 'ArrowRight' || event.key === 'ArrowRight';
@@ -134,7 +79,7 @@ export class KeybindsService {
 			}
 		}
 
-		// Fallback Mod+Shift+| (Backslash + Shift) di Linux/Wayland/WebKitGTK
+		// Fallback for Mod+Shift+\ on Linux/Wayland/WebKitGTK.
 		if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey) {
 			if (event.code === 'Backslash' || event.key === '|') {
 				event.preventDefault();
@@ -156,8 +101,8 @@ export class KeybindsService {
 
 		createHotkeys([
 			{
-				hotkey: 'Mod+Shift+P',
-				callback: () => this.toggleCommandPalette(),
+				hotkey: HOTKEYS.palette,
+				callback: toggleCommandPalette,
 				options: () => ({
 					capture: true,
 					stopPropagation: true,
@@ -165,8 +110,8 @@ export class KeybindsService {
 				})
 			},
 			{
-				hotkey: 'Mod+/',
-				callback: () => this.toggleKeybindPanel(),
+				hotkey: HOTKEYS.keybinds,
+				callback: toggleKeybindPanel,
 				options: () => ({
 					capture: true,
 					stopPropagation: true,
@@ -174,59 +119,64 @@ export class KeybindsService {
 				})
 			},
 			{
-				hotkey: 'Mod+B',
-				callback: () => (togglesStore.sidebarOpen = !togglesStore.sidebarOpen),
+				hotkey: HOTKEYS.sidebar,
+				callback: () => togglesStore.toggleSidebar(),
 				options: { capture: true, stopPropagation: true }
 			},
 			{
-				hotkey: 'Mod+,',
-				callback: () => this.openSettings(),
+				hotkey: HOTKEYS.sourceControl,
+				callback: openSourceControl,
 				options: { capture: true, stopPropagation: true }
 			},
 			{
-				hotkey: 'Mod+Shift+F',
-				callback: () => this.activeTerminal()?.openSearch(),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				hotkey: HOTKEYS.settings,
+				callback: () => openSettingsWindow(),
+				options: { capture: true, stopPropagation: true }
 			},
 			{
-				hotkey: 'Mod+Shift+Space',
-				callback: () => this.activeTerminal()?.toggleVisual(),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				hotkey: HOTKEYS.search,
+				callback: () => activeTerminal()?.openSearch(),
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: this.asHotkey('Mod+Shift+\\'),
+				hotkey: HOTKEYS.visual,
+				callback: () => activeTerminal()?.toggleVisual(),
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
+			},
+			{
+				hotkey: this.asHotkey(HOTKEYS.splitRight),
 				callback: () => tabStore.splitActive('row'),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: this.asHotkey('Mod+Shift+-'),
+				hotkey: this.asHotkey(HOTKEYS.splitDown),
 				callback: () => tabStore.splitActive('column'),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: 'Mod+Shift+Backspace',
-				callback: () => this.closeActivePane(),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				hotkey: HOTKEYS.closePane,
+				callback: closeActivePane,
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: 'Mod+Shift+ArrowRight',
+				hotkey: HOTKEYS.nextPane,
 				callback: () => tabStore.focusRelativePane(1),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: 'Mod+Shift+ArrowLeft',
+				hotkey: HOTKEYS.previousPane,
 				callback: () => tabStore.focusRelativePane(-1),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: 'Mod+Shift+W',
+				hotkey: HOTKEYS.closeTab,
 				callback: () => tabStore.closeActiveTab(),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			{
-				hotkey: 'Mod+Shift+T',
+				hotkey: HOTKEYS.newTab,
 				callback: () => tabStore.addTab(),
-				options: () => ({ capture: true, stopPropagation: true, enabled: !this.modalOpen() })
+				options: () => ({ capture: true, stopPropagation: true, enabled: !isModalOpen() })
 			},
 			...this.tabSlotHotkeys()
 		]);
@@ -238,27 +188,44 @@ export class KeybindsService {
 		this.initialized = false;
 	}
 
+	closeCommandPalette() {
+		closeCommandPalette();
+	}
+
+	toggleCommandPalette() {
+		toggleCommandPalette();
+	}
+
+	closeKeybindPanel() {
+		closeKeybindPanel();
+	}
+
+	toggleKeybindPanel() {
+		toggleKeybindPanel();
+	}
+
 	getGroups(): KeybindGroup[] {
 		return [
 			{
 				title: 'Global',
 				items: [
-					{ label: 'Open command palette', keys: [this.formatKey('Mod+Shift+P')] },
-					{ label: 'Show keyboard shortcuts', keys: [this.formatKey('Mod+/')] },
-					{ label: 'Toggle sidebar', keys: [this.formatKey('Mod+B')] },
-					{ label: 'Open settings', keys: [this.formatKey('Mod+,')] }
+					{ label: 'Open command palette', keys: [this.formatKey(HOTKEYS.palette)] },
+					{ label: 'Show keyboard shortcuts', keys: [this.formatKey(HOTKEYS.keybinds)] },
+					{ label: 'Toggle sidebar', keys: [this.formatKey(HOTKEYS.sidebar)] },
+					{ label: 'Show source control', keys: [this.formatKey(HOTKEYS.sourceControl)] },
+					{ label: 'Open settings', keys: [this.formatKey(HOTKEYS.settings)] }
 				]
 			},
 			{
 				title: 'Tabs',
 				items: [
-					{ label: 'New tab', keys: [this.formatKey('Mod+Shift+T')] },
-					{ label: 'Close tab', keys: [this.formatKey('Mod+Shift+W')] },
+					{ label: 'New tab', keys: [this.formatKey(HOTKEYS.newTab)] },
+					{ label: 'Close tab', keys: [this.formatKey(HOTKEYS.closeTab)] },
 					{ label: 'Previous tab', keys: ['Ctrl+Shift+←'] },
 					{ label: 'Next tab', keys: ['Ctrl+Shift+→'] },
 					{
 						label: 'Switch tab by number',
-						keys: [this.formatKey('Mod+Shift+1'), this.formatKey('Mod+Shift+9')],
+						keys: [this.formatKey(tabSlotHotkey(1)), this.formatKey(tabSlotHotkey(9))],
 						note: '1–9 (9 jumps to last tab)'
 					}
 				]
@@ -266,22 +233,22 @@ export class KeybindsService {
 			{
 				title: 'Terminal',
 				items: [
-					{ label: 'Search terminal output', keys: [this.formatKey('Mod+Shift+F')] },
-					{ label: 'Visual select output', keys: [this.formatKey('Mod+Shift+Space')] },
-					{ label: 'Copy selection', keys: [this.formatKey('Mod+Shift+C')] },
-					{ label: 'Paste into terminal', keys: [this.formatKey('Mod+V')] }
+					{ label: 'Search terminal output', keys: [this.formatKey(HOTKEYS.search)] },
+					{ label: 'Visual select output', keys: [this.formatKey(HOTKEYS.visual)] },
+					{ label: 'Copy selection', keys: [this.formatKey(HOTKEYS.copy)] },
+					{ label: 'Paste into terminal', keys: [this.formatKey(HOTKEYS.paste)] }
 				]
 			},
 			{
 				title: 'Panes',
 				items: [
-					{ label: 'Split pane vertical', keys: [this.formatKey('Mod+Shift+\\')] },
-					{ label: 'Split pane horizontal', keys: [this.formatKey('Mod+Shift+-')] },
-					{ label: 'Close active pane', keys: [this.formatKey('Mod+Shift+Backspace')] },
+					{ label: 'Split pane vertical', keys: [this.formatKey(HOTKEYS.splitRight)] },
+					{ label: 'Split pane horizontal', keys: [this.formatKey(HOTKEYS.splitDown)] },
+					{ label: 'Close active pane', keys: [this.formatKey(HOTKEYS.closePane)] },
 					{ label: 'Focus previous pane', keys: ['Ctrl+Alt+←'] },
 					{ label: 'Focus next pane', keys: ['Ctrl+Alt+→'] },
-					{ label: 'Focus next pane (alt)', keys: [this.formatKey('Mod+Shift+ArrowRight')] },
-					{ label: 'Focus previous pane (alt)', keys: [this.formatKey('Mod+Shift+ArrowLeft')] }
+					{ label: 'Focus next pane (alt)', keys: [this.formatKey(HOTKEYS.nextPane)] },
+					{ label: 'Focus previous pane (alt)', keys: [this.formatKey(HOTKEYS.previousPane)] }
 				]
 			},
 			{

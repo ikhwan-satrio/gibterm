@@ -17,50 +17,17 @@ fn skip_if_no_git() -> bool {
 }
 
 #[test]
-fn resolve_repo_returns_none_outside_repo() {
-    if skip_if_no_git() {
-        return;
-    }
-    let tmp = TempDir::new().unwrap();
-    let canonical = std::fs::canonicalize(tmp.path()).unwrap();
-    let registry = WorkspaceRegistry::default();
-    registry.authorize(&canonical).unwrap();
-
-    let info = operations::resolve_repo(&registry, &to_canon(&canonical), &WorkspaceEnv::Local)
-        .expect("resolve_repo");
-    assert!(info.is_none());
-}
-
-#[test]
-fn resolve_repo_returns_branch_for_real_repo() {
+fn panel_snapshot_returns_branch_for_unborn_head() {
     if skip_if_no_git() {
         return;
     }
     let fx = GitRepoFixture::new();
-    fx.write_file("seed.txt", "seed\n");
-    fx.run_git(&["add", "seed.txt"]);
-    fx.run_git(&["commit", "-q", "-m", "seed"]);
-
-    let info = operations::resolve_repo(&fx.registry, &fx.repo_str(), &fx.workspace)
-        .expect("resolve_repo")
-        .expect("repo present");
-    assert_eq!(info.branch, "main");
-    assert!(info.upstream.is_none());
-    assert!(!info.is_detached);
-}
-
-#[test]
-fn resolve_repo_returns_branch_for_unborn_head() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    let info = operations::resolve_repo(&fx.registry, &fx.repo_str(), &fx.workspace)
-        .expect("resolve_repo")
-        .expect("repo present even without commits");
-    assert_eq!(info.branch, "main");
-    assert!(info.upstream.is_none());
-    assert!(!info.is_detached);
+    let snap = operations::panel_snapshot(&fx.registry, &fx.repo_str(), &fx.workspace)
+        .expect("panel_snapshot");
+    let repo = snap.repo.expect("repo present even without commits");
+    assert_eq!(repo.branch, "main");
+    assert!(repo.upstream.is_none());
+    assert!(!repo.is_detached);
 }
 
 #[test]
@@ -69,7 +36,10 @@ fn status_on_empty_repo_has_no_files() {
         return;
     }
     let fx = GitRepoFixture::new();
-    let snap = operations::status(&fx.registry, &fx.repo_str(), &fx.workspace).expect("status");
+    let snap = operations::panel_snapshot(&fx.registry, &fx.repo_str(), &fx.workspace)
+        .expect("panel_snapshot")
+        .status
+        .expect("status");
     assert_eq!(snap.branch, "main");
     assert!(snap.changed_files.is_empty());
     assert_eq!(snap.ahead, 0);
@@ -83,7 +53,10 @@ fn status_lists_untracked_file() {
     }
     let fx = GitRepoFixture::new();
     fx.write_file("hello.txt", "hi\n");
-    let snap = operations::status(&fx.registry, &fx.repo_str(), &fx.workspace).expect("status");
+    let snap = operations::panel_snapshot(&fx.registry, &fx.repo_str(), &fx.workspace)
+        .expect("panel_snapshot")
+        .status
+        .expect("status");
     let entry = snap
         .changed_files
         .iter()
@@ -108,7 +81,10 @@ fn stage_then_commit_produces_log_entry() {
     )
     .expect("stage");
 
-    let snap = operations::status(&fx.registry, &fx.repo_str(), &fx.workspace).unwrap();
+    let snap = operations::panel_snapshot(&fx.registry, &fx.repo_str(), &fx.workspace)
+        .unwrap()
+        .status
+        .unwrap();
     let entry = snap
         .changed_files
         .iter()
@@ -155,7 +131,10 @@ fn unstage_clears_index_entry() {
     )
     .expect("unstage");
 
-    let snap = operations::status(&fx.registry, &fx.repo_str(), &fx.workspace).unwrap();
+    let snap = operations::panel_snapshot(&fx.registry, &fx.repo_str(), &fx.workspace)
+        .unwrap()
+        .status
+        .unwrap();
     let entry = snap
         .changed_files
         .iter()
@@ -203,9 +182,18 @@ fn diff_shows_worktree_change() {
     fx.run_git(&["commit", "-q", "-m", "init"]);
     fx.write_file("a.txt", "alpha\nbeta\n");
 
-    let diff = operations::diff(&fx.registry, &fx.repo_str(), None, false, &fx.workspace)
-        .expect("diff");
-    assert!(diff.diff_text.contains("+beta"));
+    let diff = operations::diff_content(
+        &fx.registry,
+        &fx.repo_str(),
+        "a.txt",
+        false,
+        None,
+        &fx.workspace,
+    )
+    .expect("diff_content");
+    assert_eq!(diff.original_content, "alpha\n");
+    assert_eq!(diff.modified_content, "alpha\nbeta\n");
+    assert!(diff.fallback_patch.contains("+beta"));
 }
 
 #[test]
@@ -221,10 +209,18 @@ fn diff_staged_only_shows_index_change() {
     fx.run_git(&["add", "a.txt"]);
     fx.write_file("a.txt", "alpha\nbeta\ngamma\n");
 
-    let staged = operations::diff(&fx.registry, &fx.repo_str(), None, true, &fx.workspace)
-        .expect("staged diff");
-    assert!(staged.diff_text.contains("+beta"));
-    assert!(!staged.diff_text.contains("+gamma"));
+    let staged = operations::diff_content(
+        &fx.registry,
+        &fx.repo_str(),
+        "a.txt",
+        true,
+        None,
+        &fx.workspace,
+    )
+    .expect("staged diff_content");
+    assert_eq!(staged.modified_content, "alpha\nbeta\n");
+    assert!(staged.fallback_patch.contains("+beta"));
+    assert!(!staged.fallback_patch.contains("+gamma"));
 }
 
 #[test]
@@ -402,102 +398,6 @@ fn log_with_invalid_cursor_sha_errors() {
 }
 
 #[test]
-fn commit_files_reports_added_and_modified() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    fx.write_file("a.txt", "alpha\n");
-    fx.write_file("b.txt", "beta\n");
-    fx.run_git(&["add", "a.txt", "b.txt"]);
-    fx.run_git(&["commit", "-q", "-m", "seed"]);
-    fx.write_file("a.txt", "alpha2\n");
-    fx.run_git(&["add", "a.txt"]);
-    fx.run_git(&["commit", "-q", "-m", "modify"]);
-
-    let entries =
-        operations::log(&fx.registry, &fx.repo_str(), 10, None, &fx.workspace).unwrap();
-    let head = &entries[0].sha;
-
-    let files =
-        operations::commit_files(&fx.registry, &fx.repo_str(), head, &fx.workspace).unwrap();
-    assert_eq!(files.len(), 1);
-    assert_eq!(files[0].path, "a.txt");
-    assert_eq!(files[0].status, "M");
-    assert_eq!(files[0].status_label, "Modified");
-}
-
-#[test]
-fn commit_file_diff_returns_original_and_modified_text() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    fx.write_file("a.txt", "v1\n");
-    fx.run_git(&["add", "a.txt"]);
-    fx.run_git(&["commit", "-q", "-m", "v1"]);
-    fx.write_file("a.txt", "v2\n");
-    fx.run_git(&["add", "a.txt"]);
-    fx.run_git(&["commit", "-q", "-m", "v2"]);
-
-    let entries =
-        operations::log(&fx.registry, &fx.repo_str(), 10, None, &fx.workspace).unwrap();
-    let head = &entries[0].sha;
-
-    let diff =
-        operations::commit_file_diff(&fx.registry, &fx.repo_str(), head, "a.txt", None, &fx.workspace)
-            .unwrap();
-    assert_eq!(diff.original_content, "v1\n");
-    assert_eq!(diff.modified_content, "v2\n");
-    assert!(!diff.is_binary);
-}
-
-#[test]
-fn remote_url_returns_none_for_missing_remote() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    let url = operations::remote_url(&fx.registry, &fx.repo_str(), "origin", &fx.workspace)
-        .unwrap();
-    assert!(url.is_none());
-}
-
-#[test]
-fn remote_url_returns_configured_url() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    fx.run_git(&[
-        "remote",
-        "add",
-        "origin",
-        "https://example.com/x.git",
-    ]);
-
-    let url = operations::remote_url(&fx.registry, &fx.repo_str(), "origin", &fx.workspace)
-        .unwrap();
-    assert_eq!(url.as_deref(), Some("https://example.com/x.git"));
-}
-
-#[test]
-fn remote_url_rejects_unsafe_remote_name() {
-    if skip_if_no_git() {
-        return;
-    }
-    let fx = GitRepoFixture::new();
-    let url = operations::remote_url(
-        &fx.registry,
-        &fx.repo_str(),
-        "name with space",
-        &fx.workspace,
-    )
-    .unwrap();
-    assert!(url.is_none());
-}
-
-#[test]
 fn unauthorized_path_is_rejected() {
     if skip_if_no_git() {
         return;
@@ -506,7 +406,7 @@ fn unauthorized_path_is_rejected() {
     let canonical = std::fs::canonicalize(tmp.path()).unwrap();
     let registry = WorkspaceRegistry::default();
 
-    match operations::status(&registry, &to_canon(&canonical), &WorkspaceEnv::Local) {
+    match operations::panel_snapshot(&registry, &to_canon(&canonical), &WorkspaceEnv::Local) {
         Err(GitError::PathOutsideWorkspace(_)) => {}
         Err(other) => panic!("expected PathOutsideWorkspace, got {other}"),
         Ok(_) => panic!("expected error for unauthorized dir"),

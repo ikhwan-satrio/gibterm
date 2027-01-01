@@ -6,14 +6,11 @@ use std::time::{Duration, Instant};
 
 use portable_pty::{native_pty_system, ChildKiller, MasterPty, PtySize};
 use tauri::ipc::{Channel, Response};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
-use super::agent_detect::AgentDetector;
 use super::da_filter::DaFilter;
 use super::shell_init;
 use crate::modules::workspace::WorkspaceEnv;
-
-const AGENT_EVENT: &str = "terax:agent-signal";
 
 // Flusher coalesces a short window after first-byte arrival so we send chunks,
 // not single bytes. MAX_IDLE is only a safety net for missed signals.
@@ -23,8 +20,8 @@ const READ_BUF: usize = 16 * 1024;
 // Cap on buffered-but-not-yet-flushed bytes. On overflow we discard the
 // entire pending buffer and emit an SGR-reset + notice in its place.
 // Dropping a partial prefix would slice a CSI sequence in half and corrupt
-// xterm's screen state. 4 MiB is ~1000 full 80x24 screens.
-const MAX_PENDING: usize = 4 * 1024 * 1024;
+// xterm's screen state. 1 MiB is ~250 full 80x24 screens.
+const MAX_PENDING: usize = 1024 * 1024;
 // Hard reset (ESC c) + dim notice. Written verbatim into the stream when
 // we're forced to discard backlog.
 const OVERFLOW_NOTICE: &[u8] =
@@ -44,8 +41,6 @@ pub struct Session {
     //      is dead and conhost has nothing left to drain.
     #[cfg(windows)]
     _job: Option<crate::modules::proc::job::ProcessJob>,
-    /// PID of the shell process. 0 means unknown; callers must skip checks when 0.
-    pub shell_pid: u32,
     pub killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     pub writer: Arc<Mutex<Box<dyn Write + Send>>>,
     pub master: Mutex<Box<dyn MasterPty + Send>>,
@@ -147,8 +142,6 @@ pub fn spawn(
     ));
     guard.disarm();
 
-    let shell_pid = child.process_id().unwrap_or(0);
-
     #[cfg(windows)]
     let job = match child.process_id() {
         Some(pid) => match crate::modules::proc::job::ProcessJob::create_for(pid) {
@@ -166,7 +159,6 @@ pub fn spawn(
     let session = Arc::new(Session {
         #[cfg(windows)]
         _job: job,
-        shell_pid,
         killer: Mutex::new(killer),
         writer: writer.clone(),
         master: Mutex::new(pair.master),
@@ -184,7 +176,6 @@ pub fn spawn(
 
     let pending_r = pending.clone();
     let writer_for_da = writer.clone();
-    let app_reader = app.clone();
     let first_byte_r = first_byte;
     let reader_thread = thread::Builder::new()
         .name("terax-pty-reader".into())
@@ -192,7 +183,6 @@ pub fn spawn(
             let mut buf = [0u8; READ_BUF];
             let mut filtered: Vec<u8> = Vec::with_capacity(READ_BUF);
             let mut da_filter = DaFilter::new();
-            let mut agent_detect = AgentDetector::new();
             let mut dropped_bytes: u64 = 0;
             loop {
                 match reader.read(&mut buf) {
@@ -202,9 +192,6 @@ pub fn spawn(
                             first_byte_r.store(true, Ordering::Release);
                             log::debug!("pty first byte after {}ms", spawn_at.elapsed().as_millis());
                         }
-                        agent_detect.process(&buf[..n], |t| {
-                            let _ = app_reader.emit(AGENT_EVENT, t.into_signal(id));
-                        });
                         filtered.clear();
                         da_filter.process(&buf[..n], &mut filtered, |reply| {
                             if let Ok(mut w) = writer_for_da.lock() {
@@ -230,9 +217,6 @@ pub fn spawn(
                     }
                 }
             }
-            agent_detect.finish(|t| {
-                let _ = app_reader.emit(AGENT_EVENT, t.into_signal(id));
-            });
             pending_r.1.notify_one();
             if dropped_bytes > 0 {
                 log::warn!("pty backpressure: dropped {dropped_bytes} bytes (cap {MAX_PENDING})");
@@ -351,7 +335,6 @@ mod tests {
             Arc::new(Mutex::new(pair.master.take_writer().expect("writer")));
 
         let session = Arc::new(Session {
-            shell_pid: child.process_id().unwrap_or(0),
             killer: Mutex::new(killer),
             writer,
             master: Mutex::new(pair.master),
@@ -400,7 +383,6 @@ mod tests {
             Arc::new(Mutex::new(pair.master.take_writer().expect("writer")));
 
         let session = Arc::new(Session {
-            shell_pid: 0,
             killer: Mutex::new(killer),
             writer,
             master: Mutex::new(pair.master),

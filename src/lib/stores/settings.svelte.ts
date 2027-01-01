@@ -1,6 +1,6 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
 import { DEFAULT_THEME_ID, getTheme, withAlpha } from '$lib/themes';
-import type { TerminalStyle } from '$lib/composables/xterm';
+import { DEFAULT_TERMINAL_STYLE, type TerminalStyle } from '$lib/composables/xterm';
 
 export interface AppSettings {
 	themeId: string;
@@ -14,12 +14,12 @@ export interface AppSettings {
 
 export const DEFAULT_SETTINGS: AppSettings = {
 	themeId: DEFAULT_THEME_ID,
-	fontFamily: "'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace",
-	fontSize: 14,
-	lineHeight: 1.2,
-	cursorBlink: true,
-	opacity: 0.9,
-	scrollback: 10000
+	fontFamily: DEFAULT_TERMINAL_STYLE.fontFamily,
+	fontSize: DEFAULT_TERMINAL_STYLE.fontSize,
+	lineHeight: DEFAULT_TERMINAL_STYLE.lineHeight,
+	cursorBlink: DEFAULT_TERMINAL_STYLE.cursorBlink,
+	opacity: DEFAULT_TERMINAL_STYLE.opacity,
+	scrollback: DEFAULT_TERMINAL_STYLE.scrollback
 };
 
 export const FONT_OPTIONS = [

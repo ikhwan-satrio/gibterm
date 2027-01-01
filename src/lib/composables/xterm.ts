@@ -21,6 +21,7 @@ export interface TerminalInstance {
 	fitAddon: FitAddon;
 	searchAddon: SearchAddon;
 	applyStyle: (style: TerminalStyle) => boolean;
+	setWebglActive: (active: boolean) => void;
 }
 
 export const DEFAULT_TERMINAL_STYLE: TerminalStyle = {
@@ -28,7 +29,7 @@ export const DEFAULT_TERMINAL_STYLE: TerminalStyle = {
 	fontSize: 14,
 	fontFamily: "'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace",
 	lineHeight: 1.2,
-	scrollback: 10000,
+	scrollback: 5000,
 	cursorBlink: true,
 	opacity: 0.9
 };
@@ -67,7 +68,8 @@ function applyOptions(term: Terminal, previous: TerminalStyle, next: TerminalSty
 
 export function createTerminal(
 	container: HTMLElement,
-	style: TerminalStyle = DEFAULT_TERMINAL_STYLE
+	style: TerminalStyle = DEFAULT_TERMINAL_STYLE,
+	webglActive = true
 ): TerminalInstance {
 	const term = new Terminal({
 		allowProposedApi: true,
@@ -88,9 +90,40 @@ export function createTerminal(
 	fitAddon.fit();
 
 	loadImageAddon(term);
-	loadWebglAddon(term);
 
 	let currentStyle = style;
+	let webglRequested = false;
+	let webglAddon: WebglAddon | null = null;
+
+	function setWebglActive(active: boolean) {
+		if (active === webglRequested) return;
+		webglRequested = active;
+
+		if (!active) {
+			const addon = webglAddon;
+			webglAddon = null;
+			try {
+				addon?.dispose();
+			} catch {
+				webglAddon = null;
+			}
+			return;
+		}
+
+		try {
+			const addon = new WebglAddon();
+			addon.onContextLoss(() => {
+				if (webglAddon === addon) webglAddon = null;
+				addon.dispose();
+			});
+			term.loadAddon(addon);
+			webglAddon = addon;
+		} catch {
+			webglAddon = null;
+		}
+	}
+
+	setWebglActive(webglActive);
 
 	return {
 		term,
@@ -102,7 +135,8 @@ export function createTerminal(
 			currentStyle = next;
 			if (layoutChanged) fitAddon.fit();
 			return layoutChanged;
-		}
+		},
+		setWebglActive
 	};
 }
 
@@ -112,22 +146,14 @@ function loadImageAddon(term: Terminal): void {
 			sixelSupport: true,
 			iipSupport: true,
 			enableSizeReports: true,
-			pixelLimit: 16777216,
-			storageLimit: 128,
+			pixelLimit: 4_194_304,
+			storageLimit: 16,
+			sixelSizeLimit: 4_000_000,
+			iipSizeLimit: 4_000_000,
 			showPlaceholder: true
 		});
 		term.loadAddon(imageAddon);
 	} catch (e) {
 		console.warn('Image addon failed to load:', e);
-	}
-}
-
-function loadWebglAddon(term: Terminal): void {
-	try {
-		const webgl = new WebglAddon();
-		webgl.onContextLoss(() => webgl.dispose());
-		term.loadAddon(webgl);
-	} catch {
-		// Fallback to canvas renderer
 	}
 }

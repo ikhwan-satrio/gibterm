@@ -213,7 +213,6 @@ class TabStore {
 		const tab = this.tabs[num - 1];
 		if (tab) this.setActive(tab.id);
 	}
-
 }
 
 export const tabStore = new TabStore();

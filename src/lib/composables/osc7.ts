@@ -2,6 +2,16 @@ const OSC7_MARKER = '\x1b]7;';
 const ST = '\x1b\\';
 const BEL = '\x07';
 
+export function hasOsc7(bytes: Uint8Array): boolean {
+	const last = bytes.length - 4;
+	let i = bytes.indexOf(0x1b);
+	while (i !== -1 && i <= last) {
+		if (bytes[i + 1] === 0x5d && bytes[i + 2] === 0x37 && bytes[i + 3] === 0x3b) return true;
+		i = bytes.indexOf(0x1b, i + 1);
+	}
+	return false;
+}
+
 export function parseOsc7Cwd(data: string): string | null {
 	const start = data.indexOf(OSC7_MARKER);
 	if (start === -1) return null;

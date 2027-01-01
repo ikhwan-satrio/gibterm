@@ -2,9 +2,8 @@ use tauri::{AppHandle, Manager};
 
 use crate::modules::git::operations;
 use crate::modules::git::types::{
-    DiscardEntry, GitBranchListResult, GitCommitFileChange, GitCommitResult,
-    GitDiffContentResult, GitDiffResult, GitLogEntry, GitPanelSnapshot, GitPushResult,
-    GitRepoInfo, GitStatusSnapshot,
+    DiscardEntry, GitBranchListResult, GitCommitResult, GitDiffContentResult, GitDiffResult,
+    GitLogEntry, GitPanelSnapshot, GitPushResult,
 };
 use crate::modules::workspace::{WorkspaceEnv, WorkspaceRegistry};
 
@@ -22,19 +21,6 @@ where
 }
 
 #[tauri::command]
-pub async fn git_resolve_repo(
-    cwd: String,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<Option<GitRepoInfo>, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::resolve_repo(r, &cwd, &workspace).map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
 pub async fn git_panel_snapshot(
     cwd: String,
     workspace: Option<WorkspaceEnv>,
@@ -43,34 +29,6 @@ pub async fn git_panel_snapshot(
     let workspace = WorkspaceEnv::from_option(workspace);
     blocking(app, move |r| {
         operations::panel_snapshot(r, &cwd, &workspace).map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn git_status(
-    repo_root: String,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<GitStatusSnapshot, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::status(r, &repo_root, &workspace).map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn git_diff(
-    repo_root: String,
-    path: Option<String>,
-    staged: bool,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<GitDiffResult, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::diff(r, &repo_root, path.as_deref(), staged, &workspace).map_err(Into::into)
     })
     .await
 }
@@ -226,59 +184,6 @@ pub async fn git_show_commit(
     let workspace = WorkspaceEnv::from_option(workspace);
     blocking(app, move |r| {
         operations::show_commit_diff(r, &repo_root, &sha, &workspace).map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn git_commit_files(
-    repo_root: String,
-    sha: String,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<Vec<GitCommitFileChange>, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::commit_files(r, &repo_root, &sha, &workspace).map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn git_commit_file_diff(
-    repo_root: String,
-    sha: String,
-    path: String,
-    original_path: Option<String>,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<GitDiffContentResult, String> {
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::commit_file_diff(
-            r,
-            &repo_root,
-            &sha,
-            &path,
-            original_path.as_deref(),
-            &workspace,
-        )
-        .map_err(Into::into)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn git_remote_url(
-    repo_root: String,
-    name: Option<String>,
-    workspace: Option<WorkspaceEnv>,
-    app: AppHandle,
-) -> Result<Option<String>, String> {
-    let remote = name.unwrap_or_else(|| "origin".to_string());
-    let workspace = WorkspaceEnv::from_option(workspace);
-    blocking(app, move |r| {
-        operations::remote_url(r, &repo_root, &remote, &workspace).map_err(Into::into)
     })
     .await
 }

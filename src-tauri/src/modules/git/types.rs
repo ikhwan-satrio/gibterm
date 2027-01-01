@@ -82,18 +82,6 @@ pub struct GitCommitResult {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GitCommitFileChange {
-    pub path: String,
-    pub original_path: Option<String>,
-    pub status: String,
-    pub status_label: String,
-    pub added: u32,
-    pub removed: u32,
-    pub is_binary: bool,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct GitLogEntry {
     pub sha: String,
     pub short_sha: String,
