@@ -70,8 +70,20 @@
 	}
 </script>
 
-<div class="relative h-full w-full">
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	class="relative h-full w-full"
+	onpointerdown={() => {
+		if (controller.ui.visualMode) controller.exitVisual(false);
+	}}
+>
 	<div class="terminal-surface h-full w-full" bind:this={containerRef}></div>
+
+	{#if controller.ui.visualMode}
+		<div
+			class="pointer-events-none absolute inset-0 z-10 ring-1 ring-inset ring-[var(--gt-accent-border)]"
+		></div>
+	{/if}
 
 	{#if controller.ui.searchOpen}
 		<div
@@ -163,16 +175,27 @@
 
 	{#if controller.ui.visualMode}
 		<div
-			class="pointer-events-none absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-[var(--gt-border-strong)] bg-[var(--gt-panel)] px-3 py-1.5 text-[10px] text-[var(--gt-muted)] shadow-xl"
+			class="pointer-events-none absolute bottom-3 left-1/2 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 overflow-hidden whitespace-nowrap rounded-lg border border-[var(--gt-accent-border)] bg-[var(--gt-panel)] px-3 py-1.5 text-[10px] text-[var(--gt-muted)] shadow-xl"
 		>
-			<span class="font-semibold text-[var(--gt-accent)]">
+			<span class="shrink-0 font-semibold text-[var(--gt-accent)]">
 				{controller.ui.visualMode === 'line' ? 'VISUAL LINE' : 'VISUAL'}
 			</span>
-			<span class="text-[var(--gt-subtle)]">·</span>
-			<span>{controller.ui.visualMode === 'line' ? 'j/k lines' : 'h/j/k/l move'}</span>
-			<span>v/V mode</span>
-			<span>y/↵ copy</span>
-			<span>esc cancel</span>
+			<span class="shrink-0 text-[var(--gt-subtle)]">·</span>
+			<span class="shrink-0 tabular-nums">
+				Ln {controller.ui.visualRow + 1}{#if controller.ui.visualMode === 'char'}, Col {controller
+						.ui.visualCol + 1}{/if}
+			</span>
+			<span class="shrink-0 text-[var(--gt-subtle)]">·</span>
+			<span class="shrink-0">
+				{controller.ui.visualLines}
+				{controller.ui.visualLines === 1 ? 'line' : 'lines'}
+			</span>
+			<span class="shrink-0 text-[var(--gt-subtle)]">·</span>
+			<span class="truncate">
+				{controller.ui.visualMode === 'line'
+					? 'j/k move · v char · o swap · y copy · esc'
+					: 'hjkl/wbe move · 0/^/$ ends · H/M/L view · o swap · y copy · esc'}
+			</span>
 		</div>
 	{/if}
 

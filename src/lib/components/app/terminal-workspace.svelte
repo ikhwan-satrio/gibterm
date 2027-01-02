@@ -1,7 +1,6 @@
 <script lang="ts">
 	import ShellTerminal from '$lib/components/shell-terminal.svelte';
 	import { tabStore } from '$lib/stores/tabs.svelte';
-	import { X } from '@lucide/svelte';
 </script>
 
 <main class="relative min-w-0 flex-1 overflow-hidden">
@@ -26,36 +25,6 @@
 							: ''}"
 						onpointerdown={() => tabStore.setActivePane(tab.id, pane.id)}
 					>
-						{#if tab.panes.length > 1}
-							<div
-								class="flex h-6 shrink-0 items-center justify-between gap-2 border-b border-[var(--gt-border)] bg-[var(--gt-panel)] px-2 text-[10px] {pane.id ===
-								tab.activePaneId
-									? 'text-[var(--gt-fg)]'
-									: 'text-[var(--gt-muted)]'}"
-							>
-								<div class="flex min-w-0 items-center gap-1.5">
-									<span
-										class="shrink-0 font-medium tracking-wider text-[var(--gt-subtle)] uppercase"
-									>
-										{pane.kind === 'ssh' ? 'SSH' : 'Shell'}
-									</span>
-									<span class="truncate">{pane.title}</span>
-								</div>
-								<button
-									type="button"
-									class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--gt-subtle)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
-									title="Close pane"
-									aria-label="Close pane"
-									onpointerdown={(event) => event.stopPropagation()}
-									onclick={(event) => {
-										event.stopPropagation();
-										tabStore.closePane(pane.id);
-									}}
-								>
-									<X size={11} />
-								</button>
-							</div>
-						{/if}
 						<div class="relative min-h-0 flex-1 overflow-hidden">
 							<ShellTerminal
 								paneId={pane.id}

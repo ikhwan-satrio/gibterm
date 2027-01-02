@@ -11,6 +11,7 @@ import {
 	openSettingsWindow,
 	openSourceControl,
 	toggleCommandPalette,
+	toggleEmojiPanel,
 	toggleKeybindPanel
 } from '$lib/workbench/actions';
 import { formatHotkey, HOTKEYS, tabSlotHotkey } from '$lib/workbench/shortcuts';
@@ -106,7 +107,7 @@ export class KeybindsService {
 				options: () => ({
 					capture: true,
 					stopPropagation: true,
-					enabled: !togglesStore.sshOpen && !togglesStore.keybindsOpen
+					enabled: !togglesStore.sshOpen && !togglesStore.keybindsOpen && !togglesStore.emojiOpen
 				})
 			},
 			{
@@ -115,7 +116,16 @@ export class KeybindsService {
 				options: () => ({
 					capture: true,
 					stopPropagation: true,
-					enabled: !togglesStore.sshOpen && !previewStore.isOpen
+					enabled: !togglesStore.sshOpen && !togglesStore.emojiOpen && !previewStore.isOpen
+				})
+			},
+			{
+				hotkey: HOTKEYS.emoji,
+				callback: toggleEmojiPanel,
+				options: () => ({
+					capture: true,
+					stopPropagation: true,
+					enabled: !togglesStore.sshOpen && !togglesStore.keybindsOpen && !previewStore.isOpen
 				})
 			},
 			{
@@ -236,7 +246,8 @@ export class KeybindsService {
 					{ label: 'Search terminal output', keys: [this.formatKey(HOTKEYS.search)] },
 					{ label: 'Visual select output', keys: [this.formatKey(HOTKEYS.visual)] },
 					{ label: 'Copy selection', keys: [this.formatKey(HOTKEYS.copy)] },
-					{ label: 'Paste into terminal', keys: [this.formatKey(HOTKEYS.paste)] }
+					{ label: 'Paste into terminal', keys: [this.formatKey(HOTKEYS.paste)] },
+					{ label: 'Insert emoji', keys: [this.formatKey(HOTKEYS.emoji)] }
 				]
 			},
 			{
@@ -263,12 +274,15 @@ export class KeybindsService {
 				title: 'Visual mode',
 				items: [
 					{ label: 'Move cursor', keys: ['h', 'j', 'k', 'l'], note: 'Arrow keys also work' },
+					{ label: 'Next / previous word', keys: ['w', 'b', 'e'], note: 'Uppercase for WORD' },
 					{ label: 'Character selection', keys: ['v'] },
 					{ label: 'Line selection', keys: ['V'] },
+					{ label: 'Swap selection end', keys: ['o'] },
 					{ label: 'Copy selection', keys: ['y', 'Enter'] },
 					{ label: 'Cancel visual mode', keys: ['Esc', 'q'] },
 					{ label: 'Jump to top / bottom', keys: ['g', 'G'] },
-					{ label: 'Home / end of line', keys: ['Home', 'End', '0', '$'] },
+					{ label: 'Viewport top / middle / bottom', keys: ['H', 'M', 'L'] },
+					{ label: 'Line start / first non-blank / end', keys: ['0', '^', '$'] },
 					{ label: 'Page up / down', keys: ['Ctrl+U', 'Ctrl+D'] }
 				]
 			}

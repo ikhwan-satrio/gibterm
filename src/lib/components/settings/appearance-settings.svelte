@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Search, Type } from '@lucide/svelte';
+	import { Check, FolderOpen, Search, Type } from '@lucide/svelte';
 	import { themes } from '$lib/themes';
 	import { FONT_OPTIONS, settingsStore } from '$lib/stores/settings.svelte';
 
@@ -173,6 +173,48 @@
 				oninput={(e) => settingsStore.update({ lineHeight: Number(e.currentTarget.value) })}
 				class="w-full cursor-pointer"
 			/>
+		</div>
+	</div>
+</section>
+
+<section class="space-y-3">
+	<div class="flex items-center gap-2">
+		<FolderOpen size={14} class="text-[var(--gt-accent)]" />
+		<h2 class="text-xs font-semibold tracking-[0.14em] uppercase">File explorer icons</h2>
+	</div>
+
+	<div
+		class="flex items-center justify-between gap-4 rounded-xl border border-[var(--gt-border)] bg-[var(--gt-panel)] p-4"
+	>
+		<div>
+			<p class="text-[11px] font-medium text-[var(--gt-muted)]">Icon style</p>
+			<p class="text-[10px] text-[var(--gt-subtle)]">
+				Use built-in file icons or Nerd Font glyphs.
+			</p>
+		</div>
+		<div class="flex shrink-0 rounded-lg border border-[var(--gt-border)] bg-[var(--gt-bg)] p-0.5">
+			<button
+				type="button"
+				class="h-7 cursor-pointer rounded-md px-2.5 text-[10px] font-medium transition-colors {settings.fileIconStyle ===
+				'lucide'
+					? 'bg-[var(--gt-accent-soft)] text-[var(--gt-accent)]'
+					: 'text-[var(--gt-muted)] hover:text-[var(--gt-fg)]'}"
+				aria-pressed={settings.fileIconStyle === 'lucide'}
+				onclick={() => settingsStore.update({ fileIconStyle: 'lucide' })}
+			>
+				Icons
+			</button>
+			<button
+				type="button"
+				class="h-7 cursor-pointer rounded-md px-2.5 text-[10px] font-medium transition-colors {settings.fileIconStyle ===
+				'nerd'
+					? 'bg-[var(--gt-accent-soft)] text-[var(--gt-accent)]'
+					: 'text-[var(--gt-muted)] hover:text-[var(--gt-fg)]'}"
+				aria-pressed={settings.fileIconStyle === 'nerd'}
+				onclick={() => settingsStore.update({ fileIconStyle: 'nerd' })}
+			>
+				Nerd Font
+			</button>
 		</div>
 	</div>
 </section>

@@ -27,7 +27,8 @@ export interface TerminalInstance {
 export const DEFAULT_TERMINAL_STYLE: TerminalStyle = {
 	themeId: 'midnight',
 	fontSize: 14,
-	fontFamily: "'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace",
+	fontFamily:
+		"'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font', monospace",
 	lineHeight: 1.2,
 	scrollback: 5000,
 	cursorBlink: true,

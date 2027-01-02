@@ -10,6 +10,18 @@ export function createKeyHandler(term: Terminal, options: KeyHandlerOptions = {}
 
 		if (options.onVisualKey?.(event)) return false;
 
+		if (
+			event.ctrlKey &&
+			!event.altKey &&
+			!event.metaKey &&
+			!event.shiftKey &&
+			(event.key === 'Backspace' || event.code === 'Backspace')
+		) {
+			event.preventDefault();
+			term.input('\x17');
+			return false;
+		}
+
 		if (event.ctrlKey && (event.key === 'v' || event.key === 'V')) {
 			pasteFromClipboard(term);
 			return false;

@@ -1,6 +1,7 @@
 import { load, type Store } from '@tauri-apps/plugin-store';
 import { DEFAULT_THEME_ID, getTheme, withAlpha } from '$lib/themes';
 import { DEFAULT_TERMINAL_STYLE, type TerminalStyle } from '$lib/composables/xterm';
+import type { FileIconStyle } from '$lib/file-icons';
 
 export interface AppSettings {
 	themeId: string;
@@ -10,6 +11,7 @@ export interface AppSettings {
 	cursorBlink: boolean;
 	opacity: number;
 	scrollback: number;
+	fileIconStyle: FileIconStyle;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -19,12 +21,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	lineHeight: DEFAULT_TERMINAL_STYLE.lineHeight,
 	cursorBlink: DEFAULT_TERMINAL_STYLE.cursorBlink,
 	opacity: DEFAULT_TERMINAL_STYLE.opacity,
-	scrollback: DEFAULT_TERMINAL_STYLE.scrollback
+	scrollback: DEFAULT_TERMINAL_STYLE.scrollback,
+	fileIconStyle: 'lucide'
 };
 
 export const FONT_OPTIONS = [
-	"'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace",
+	"'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font', monospace",
 	"'JetBrainsMono Nerd Font', monospace",
+	"'JetBrainsMono Nerd Font Mono', 'Symbols Nerd Font Mono', monospace",
+	"'Symbols Nerd Font', monospace",
 	"'Fira Code', monospace",
 	"'Cascadia Code', monospace",
 	"'SF Mono', Menlo, monospace",
@@ -60,7 +65,8 @@ function sanitize(raw: Partial<AppSettings> | null | undefined): AppSettings {
 		opacity: clamp(Number(input.opacity), 0.2, 1, DEFAULT_SETTINGS.opacity),
 		scrollback: Math.round(
 			clamp(Number(input.scrollback), 500, 200000, DEFAULT_SETTINGS.scrollback)
-		)
+		),
+		fileIconStyle: input.fileIconStyle === 'nerd' ? 'nerd' : 'lucide'
 	};
 }
 

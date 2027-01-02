@@ -13,6 +13,7 @@
 	let tab = $state<SettingsTab>('appearance');
 
 	onMount(() => {
+		let disposed = false;
 		let unlisten: (() => void) | undefined;
 		listen<string>('terax:settings-tab', (event) => {
 			if (event.payload === 'terminal' || event.payload === 'appearance') {
@@ -20,10 +21,14 @@
 			}
 		})
 			.then((fn) => {
-				unlisten = fn;
+				if (disposed) fn();
+				else unlisten = fn;
 			})
 			.catch(() => {});
-		return () => unlisten?.();
+		return () => {
+			disposed = true;
+			unlisten?.();
+		};
 	});
 
 	function closeSettings() {
@@ -116,10 +121,3 @@
 		</main>
 	</div>
 </div>
-
-<style>
-	.settings-shell {
-		background:
-			radial-gradient(circle at 15% 0%, var(--gt-accent-soft), transparent 45%), var(--gt-bg);
-	}
-</style>

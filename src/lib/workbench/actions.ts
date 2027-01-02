@@ -16,6 +16,7 @@ export function isModalOpen(): boolean {
 	return (
 		togglesStore.sshOpen ||
 		togglesStore.keybindsOpen ||
+		togglesStore.emojiOpen ||
 		commandPaletteStore.open ||
 		previewStore.isOpen
 	);
@@ -52,6 +53,28 @@ export function toggleKeybindPanel(): void {
 	}
 	commandPaletteStore.close();
 	togglesStore.keybindsOpen = true;
+}
+
+export function openEmojiPanel(): void {
+	commandPaletteStore.close();
+	togglesStore.emojiOpen = true;
+}
+
+export function closeEmojiPanel(): void {
+	togglesStore.emojiOpen = false;
+	refocusTerminal();
+}
+
+export function toggleEmojiPanel(): void {
+	if (togglesStore.emojiOpen) {
+		closeEmojiPanel();
+		return;
+	}
+	openEmojiPanel();
+}
+
+export function insertEmoji(emoji: string): void {
+	activeTerminal()?.insertText(emoji);
 }
 
 export function closeActivePane(): void {

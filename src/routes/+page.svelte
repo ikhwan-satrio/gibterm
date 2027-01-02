@@ -2,7 +2,6 @@
 	import { untrack, type Component } from 'svelte';
 	import AppSidebar from '$lib/components/app/app-sidebar.svelte';
 	import SplashScreen from '$lib/components/app/splash-screen.svelte';
-	import StatusBar from '$lib/components/app/status-bar.svelte';
 	import TerminalWorkspace from '$lib/components/app/terminal-workspace.svelte';
 	import Titlebar from '$lib/components/titlebar.svelte';
 	import { commandsService } from '$lib/@services/commands';
@@ -14,7 +13,13 @@
 	import { tabStore } from '$lib/stores/tabs.svelte';
 	import { togglesStore } from '$lib/stores/toggle-state.svelte';
 	import type { SshConnection } from '$lib/ssh-config';
-	import { closeCommandPalette, openSshConnection, refocusTerminal } from '$lib/workbench/actions';
+	import {
+		closeCommandPalette,
+		insertEmoji,
+		openEmojiPanel,
+		openSshConnection,
+		refocusTerminal
+	} from '$lib/workbench/actions';
 
 	type ImagePreviewComponent = Component;
 	type CommandPaletteComponent = Component<{
@@ -27,6 +32,11 @@
 		onconnect: (connection: SshConnection) => void;
 	}>;
 	type KeybindPanelComponent = Component<{ open: boolean; onClose?: () => void }>;
+	type EmojiPanelComponent = Component<{
+		open: boolean;
+		onSelect?: (emoji: string) => void;
+		onClose?: () => void;
+	}>;
 
 	const commands = $derived(commandsService.commands);
 
@@ -34,6 +44,7 @@
 	let CommandPalette = $state<CommandPaletteComponent | null>(null);
 	let SshDialog = $state<SshDialogComponent | null>(null);
 	let KeybindPanel = $state<KeybindPanelComponent | null>(null);
+	let EmojiPanel = $state<EmojiPanelComponent | null>(null);
 
 	$effect(() => {
 		if (previewStore.isOpen && !ImagePreview) {
@@ -68,6 +79,14 @@
 	});
 
 	$effect(() => {
+		if (togglesStore.emojiOpen && !EmojiPanel) {
+			void import('$lib/components/emoji-panel.svelte').then((module) => {
+				EmojiPanel = module.default;
+			});
+		}
+	});
+
+	$effect(() => {
 		keybindsService.init();
 	});
 
@@ -96,6 +115,7 @@
 		sidebarOpen={togglesStore.sidebarOpen}
 		onToggleSidebar={() => togglesStore.toggleSidebar()}
 		onOpenSsh={() => (togglesStore.sshOpen = true)}
+		onOpenEmoji={openEmojiPanel}
 		onOpenKeybinds={() => (togglesStore.keybindsOpen = true)}
 	/>
 
@@ -103,8 +123,6 @@
 		<AppSidebar />
 		<TerminalWorkspace />
 	</div>
-
-	<StatusBar />
 </div>
 
 <SplashScreen />
@@ -119,6 +137,9 @@
 {/if}
 {#if KeybindPanel}
 	<KeybindPanel bind:open={togglesStore.keybindsOpen} onClose={refocusTerminal} />
+{/if}
+{#if EmojiPanel}
+	<EmojiPanel bind:open={togglesStore.emojiOpen} onSelect={insertEmoji} onClose={refocusTerminal} />
 {/if}
 
 <style>

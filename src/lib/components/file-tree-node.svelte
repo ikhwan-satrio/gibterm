@@ -1,8 +1,5 @@
 <script lang="ts">
 	import {
-		Folder,
-		FolderOpen,
-		File,
 		ChevronRight,
 		ChevronDown,
 		Ellipsis,
@@ -19,8 +16,13 @@
 	import { tabStore, type EditorLaunch } from '$lib/stores/tabs.svelte';
 	import { previewStore } from '$lib/stores/preview.svelte';
 	import { isImageFile } from '$lib/file-types';
+	import { resolveFileIcon } from '$lib/file-icons';
+	import { settingsStore } from '$lib/stores/settings.svelte';
 
 	let { node, depth = 0 }: { node: TreeNode; depth?: number } = $props();
+
+	const fileIcon = $derived(resolveFileIcon(node.entry.name, node.entry.kind, node.expanded));
+	const useNerdIcons = $derived(settingsStore.settings.fileIconStyle === 'nerd');
 
 	let showMenu = $state(false);
 	let showDeleteDialog = $state(false);
@@ -135,19 +137,22 @@
 					<ChevronRight size={11} />
 				{/if}
 			</button>
-			<span class="shrink-0 text-[#dcb67a]">
-				{#if node.expanded}
-					<FolderOpen size={13} />
-				{:else}
-					<Folder size={13} />
-				{/if}
-			</span>
 		{:else}
 			<span class="w-4 shrink-0"></span>
-			<span class="shrink-0 text-[var(--gt-subtle)]">
-				<File size={13} />
-			</span>
 		{/if}
+		<span class="flex h-4 w-4 shrink-0 items-center justify-center">
+			{#if useNerdIcons}
+				<span
+					class="text-[14px] leading-none"
+					style="color: {fileIcon.color}; font-family: var(--gt-nerd-font)"
+				>
+					{fileIcon.nerd}
+				</span>
+			{:else}
+				{@const Icon = fileIcon.lucide}
+				<Icon size={13} style="color: {fileIcon.color}" />
+			{/if}
+		</span>
 		<span class="min-w-0 flex-1 truncate">{node.entry.name}</span>
 		<button
 			class="flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--gt-subtle)] opacity-0 transition-all group-hover:opacity-100 hover:bg-[var(--gt-border-strong)] hover:text-[var(--gt-fg)]"

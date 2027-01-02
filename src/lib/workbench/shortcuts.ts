@@ -17,7 +17,8 @@ export const HOTKEYS = {
 	newTab: 'Mod+Shift+T',
 	closeTab: 'Mod+Shift+W',
 	copy: 'Mod+Shift+C',
-	paste: 'Mod+V'
+	paste: 'Mod+V',
+	emoji: 'Mod+Shift+E'
 } as const;
 
 export function tabSlotHotkey(num: number): string {

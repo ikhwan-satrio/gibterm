@@ -11,12 +11,16 @@ export interface TerminalUiState {
 	searchResultCount: number;
 	searchFocusToken: number;
 	visualMode: VisualMode | null;
+	visualRow: number;
+	visualCol: number;
+	visualLines: number;
 	copied: boolean;
 }
 
 export interface TerminalController {
 	ui: TerminalUiState;
 	focus(): void;
+	insertText(text: string): void;
 	openSearch(): void;
 	closeSearch(): void;
 	setSearchQuery(query: string): void;

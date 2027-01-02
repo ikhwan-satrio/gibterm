@@ -150,7 +150,10 @@
 	--gt-accent-border: rgba(88, 166, 255, 0.45);
 	--gt-danger: #f85149;
 	--gt-danger-soft: rgba(248, 81, 73, 0.14);
-	--gt-font: 'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', monospace;
+	--gt-font: 'JetBrains Mono Variable', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font', monospace;
+	--gt-nerd-font:
+		'JetBrainsMono Nerd Font', 'JetBrainsMono Nerd Font Mono', 'Symbols Nerd Font',
+		'Symbols Nerd Font Mono', 'FiraCode Nerd Font', 'Hack Nerd Font', monospace;
 }
 
 html,
@@ -218,6 +221,11 @@ textarea {
 
 input[type='range'] {
 	accent-color: var(--gt-accent);
+}
+
+.settings-shell {
+	background:
+		radial-gradient(circle at 15% 0%, var(--gt-accent-soft), transparent 45%), var(--gt-bg);
 }
 
 .terminal-surface {

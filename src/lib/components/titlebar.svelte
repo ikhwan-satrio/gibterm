@@ -12,6 +12,7 @@
 		Rows2,
 		Server,
 		Settings,
+		Smile,
 		Square,
 		Terminal,
 		X
@@ -24,11 +25,13 @@
 		sidebarOpen = true,
 		onToggleSidebar,
 		onOpenSsh,
+		onOpenEmoji,
 		onOpenKeybinds
 	}: {
 		sidebarOpen?: boolean;
 		onToggleSidebar?: () => void;
 		onOpenSsh?: () => void;
+		onOpenEmoji?: () => void;
 		onOpenKeybinds?: () => void;
 	} = $props();
 
@@ -171,6 +174,16 @@
 				onclick={onOpenSsh}
 			>
 				<Server size={14} />
+			</button>
+		{/if}
+		{#if onOpenEmoji}
+			<button
+				class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--gt-muted)] transition-colors hover:bg-[var(--gt-elevated)] hover:text-[var(--gt-fg)]"
+				title="Emoji picker (Ctrl+Shift+E)"
+				aria-label="Emoji picker"
+				onclick={onOpenEmoji}
+			>
+				<Smile size={14} />
 			</button>
 		{/if}
 		{#if onOpenKeybinds}

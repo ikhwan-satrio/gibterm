@@ -25,6 +25,7 @@ export function useTerminal(
 	let searchResultsDisposable: { dispose(): void } | undefined;
 	let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 	let desiredPtySize: { cols: number; rows: number } | null = null;
+	const encoder = new TextEncoder();
 
 	const ui = $state<TerminalUiState>({
 		searchOpen: false,
@@ -35,6 +36,9 @@ export function useTerminal(
 		searchResultCount: 0,
 		searchFocusToken: 0,
 		visualMode: null,
+		visualRow: 0,
+		visualCol: 0,
+		visualLines: 0,
 		copied: false
 	});
 
@@ -52,6 +56,11 @@ export function useTerminal(
 	function focus() {
 		if (!instance) return;
 		if (isActive?.()) instance.term.focus();
+	}
+
+	function insertText(text: string) {
+		if (disposed || ptyId === null || !text) return;
+		writeToPty(ptyId, encoder.encode(text)).catch(console.error);
 	}
 
 	function openSearch() {
@@ -123,7 +132,6 @@ export function useTerminal(
 		window.addEventListener('gibterm:window-shown', focusActive);
 		window.addEventListener('focus', handleWindowFocus);
 
-		const encoder = new TextEncoder();
 		const decoder = new TextDecoder();
 
 		openPty({
@@ -208,6 +216,7 @@ export function useTerminal(
 	return {
 		ui,
 		focus,
+		insertText,
 		openSearch,
 		closeSearch: () => search.close(),
 		setSearchQuery: (query) => search.setQuery(query),

@@ -4,6 +4,7 @@ import { togglesStore } from '$lib/stores/toggle-state.svelte';
 import {
 	activeTerminal,
 	closeActivePane,
+	openEmojiPanel,
 	openSettingsWindow,
 	openSourceControl
 } from '$lib/workbench/actions';
@@ -21,6 +22,7 @@ import {
 	Search,
 	Server,
 	Settings,
+	Smile,
 	Terminal,
 	X
 } from '@lucide/svelte';
@@ -38,7 +40,8 @@ export class CommandsService {
 		nextPane: formatHotkey(HOTKEYS.nextPane),
 		previousPane: formatHotkey(HOTKEYS.previousPane),
 		keybinds: formatHotkey(HOTKEYS.keybinds),
-		sourceControl: formatHotkey(HOTKEYS.sourceControl)
+		sourceControl: formatHotkey(HOTKEYS.sourceControl),
+		emoji: formatHotkey(HOTKEYS.emoji)
 	};
 
 	get commands(): PaletteCommand[] {
@@ -75,7 +78,16 @@ export class CommandsService {
 				keywords: 'copy select lines keyboard vim visual',
 				shortcut: this.shortcuts.visual,
 				icon: Highlighter,
-				run: () => activeTerminal()?.enterVisual('line')
+				run: () => activeTerminal()?.enterVisual('char')
+			},
+			{
+				id: 'insert-emoji',
+				label: 'Insert Emoji',
+				category: 'Terminal',
+				keywords: 'emoji smile symbol picker type text',
+				shortcut: this.shortcuts.emoji,
+				icon: Smile,
+				run: openEmojiPanel
 			},
 			{
 				id: 'split-right',

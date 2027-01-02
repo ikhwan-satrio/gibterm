@@ -10,6 +10,7 @@ export function createToggleState() {
 	let sidebarWidth = $state(DEFAULT_SIDEBAR_WIDTH);
 	let sshOpen = $state(false);
 	let keybindsOpen = $state(false);
+	let emojiOpen = $state(false);
 
 	return {
 		get sidebarOpen() {
@@ -54,6 +55,13 @@ export function createToggleState() {
 		},
 		set keybindsOpen(v: boolean) {
 			keybindsOpen = v;
+		},
+
+		get emojiOpen() {
+			return emojiOpen;
+		},
+		set emojiOpen(v: boolean) {
+			emojiOpen = v;
 		},
 
 		toggleSidebar() {
